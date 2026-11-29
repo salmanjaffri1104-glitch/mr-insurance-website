@@ -7,8 +7,8 @@
 <meta name="description" content="Mr Insurance — Team WhatsApp Dashboard. Premium due reminders for Ali Salman and his State Life team.">
 <title>Mr Insurance Dashboard</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="icon" href="logo.png" type="image/png">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
@@ -17,7 +17,7 @@
 <!-- data is in this page; all data comes from the API after login. -->
 <div id="login-screen" class="login-screen">
   <div class="login-card">
-    <div class="login-logo">MI</div>
+    <img class="login-logo" src="logo.png" alt="Mr Insurance logo">
     <h1>Mr Insurance Dashboard</h1>
     <p class="login-sub">Ali Salman ya SR — apna code daalein</p>
     <form id="login-form">
@@ -40,10 +40,13 @@
 <!-- ============ APP ============ -->
 <div id="app" hidden>
   <header class="app-header">
-    <div class="header-text">
+    <div class="header-brand">
+      <img class="header-logo" src="logo.png" alt="Mr Insurance logo">
+      <div class="header-text">
       <h1>Mr Insurance Dashboard</h1>
       <p id="header-date" class="header-date"></p>
       <p id="header-role" class="header-role"></p>
+      </div>
     </div>
     <button id="logout-btn" class="btn btn-ghost" type="button">Logout</button>
   </header>

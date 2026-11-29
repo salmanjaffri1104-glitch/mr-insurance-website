@@ -50,14 +50,10 @@ input, select { font: inherit; }
   box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
 }
 .login-logo {
-  width: 64px; height: 64px;
+  width: 104px; height: 104px;
   margin: 0 auto 14px;
-  border-radius: 50%;
-  background: var(--navy);
-  color: var(--gold);
-  font-size: 26px; font-weight: 800;
-  display: flex; align-items: center; justify-content: center;
-  letter-spacing: 1px;
+  display: block;
+  object-fit: contain;
 }
 .login-card h1 { font-size: 22px; color: var(--navy); }
 .login-sub { color: var(--muted); margin: 6px 0 20px; }
@@ -102,6 +98,8 @@ input, select { font: inherit; }
   gap: 12px;
 }
 .app-header h1 { font-size: 20px; }
+.header-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.header-logo { width: 52px; height: 52px; object-fit: contain; flex: 0 0 auto; }
 .header-date { margin: 2px 0 0; color: #c6d2e8; font-size: 13px; }
 .header-role { margin: 2px 0 0; color: #f2c94c; font-size: 13px; font-weight: 600; }
 .tabs {
