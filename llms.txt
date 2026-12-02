@@ -1,0 +1,15 @@
+# Mr Insurance — Ali Salman, State Life Insurance
+
+> Ali Salman is a Sales Manager at State Life Insurance Corporation of Pakistan, based in Karachi. This website explains State Life life insurance and Takaful plans in simple language, with free premium calculators for 16 plans. Free consultation on WhatsApp: 0336-3598210.
+
+## Pages
+
+- [Home](https://mrinsurance.pk/): All 16 State Life plans with premium calculators — child education, pension, term (Nigehban), endowment and Takaful plans. Bonus is never guaranteed; it depends on State Life's annual announcement.
+- [Child Education Plan](https://mrinsurance.pk/bacha): Plan for children's education and marriage savings.
+- [Marriage Plan](https://mrinsurance.pk/shaadi): Savings plan for marriage expenses.
+- [Rs 5,000 Plan](https://mrinsurance.pk/5000): Affordable monthly premium plan details.
+
+## Contact
+
+- WhatsApp: https://wa.me/923363598210
+- Phone: 0336-3598210
