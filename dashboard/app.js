@@ -15,7 +15,7 @@
   var OWNER_PHONE = '0336-3598210'; // shown in every message so clients call back here
   var TOKEN_KEY = 'mi-dashboard-token';
 
-  var state = { me: null, srs: [], clients: [], history: [], dashboard: null, tab: 'aaj' };
+  var state = { me: null, srs: [], clients: [], history: [], messages: [], dashboard: null, tab: 'aaj' };
   // state.me = { role: 'admin'|'sr', srId, srName, srPhone } — set at login.
 
   // ---------- pure helpers (also unit-tested in Node) ----------------------
@@ -219,6 +219,10 @@
     if (teamTab) teamTab.hidden = sr;
     var teamPanel = $('tab-team');
     if (teamPanel && sr) teamPanel.hidden = true;
+    var inboxTab = document.querySelector('[data-tab="inbox"]');
+    if (inboxTab) inboxTab.hidden = sr;
+    var inboxPanel = $('tab-inbox');
+    if (inboxPanel && sr) inboxPanel.hidden = true;
     $('client-sr-filter').hidden = sr;
     $('f-sr-row').hidden = sr;
     var roleEl = $('header-role');
@@ -234,6 +238,32 @@
     var h = await api('/api/history?limit=200');
     state.history = h.history;
     renderHistory();
+  }
+
+  async function loadInbox() {
+    var d = await api('/api/wa-messages');
+    state.messages = d.messages || [];
+    renderInbox();
+  }
+
+  function renderInbox() {
+    var el = $('list-inbox');
+    if (!state.messages.length) {
+      el.innerHTML = '<p class="empty">Abhi koi message nahi aya.</p>';
+      return;
+    }
+    el.innerHTML = state.messages.map(function (m) {
+      var when = m.createdAt ? m.createdAt.replace('T', ' ').slice(0, 16) : '';
+      var who = (m.name ? esc(m.name) + ' • ' : '') + esc(m.waId || '');
+      var label = m.direction === 'out' ? 'Jawab' : 'Message';
+      var html = '<div class="history-item"><span class="tag">' + label + '</span><div><b>' + who + '</b><br>' +
+        esc(m.body) + '</div><time>' + esc(when) + '</time>';
+      if (m.direction === 'in') {
+        html += '<div class="sr-phone-row"><input type="text" placeholder="Jawab likhein…" data-wa-reply-text="' + esc(m.waId) + '">' +
+          '<button class="btn btn-small btn-whatsapp" data-wa-reply="' + esc(m.waId) + '">Bhejein</button></div>';
+      }
+      return html + '</div>';
+    }).join('');
   }
 
   function fillSrSelects() {
@@ -392,10 +422,11 @@
     document.querySelectorAll('.tab').forEach(function (t) {
       t.classList.toggle('active', t.dataset.tab === name);
     });
-    ['aaj', 'clients', 'team', 'history'].forEach(function (n) {
+    ['aaj', 'clients', 'team', 'history', 'inbox'].forEach(function (n) {
       $('tab-' + n).hidden = n !== name;
     });
     if (name === 'history') loadHistory().catch(function (e) { if (e.message !== 'unauthorized') toast(e.message); });
+    if (name === 'inbox') loadInbox().catch(function (e) { if (e.message !== 'unauthorized') toast(e.message); });
   }
 
   // ---------- actions -------------------------------------------------------
@@ -593,6 +624,19 @@
       }
       var bulk = ev.target.closest('[data-sr-alert-all]');
       if (bulk) { doSrBulkAlert(parseInt(bulk.dataset.srAlertAll, 10)); return; }
+      var waReply = ev.target.closest('[data-wa-reply]');
+      if (waReply) {
+        var to = waReply.dataset.waReply;
+        var inp = document.querySelector('[data-wa-reply-text="' + to + '"]');
+        var text = inp ? inp.value.trim() : '';
+        if (!text) { toast('Pehle jawab likhein.'); return; }
+        try {
+          await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
+          toast('Jawab bhej diya.');
+          await loadInbox();
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
       var save = ev.target.closest('[data-sr-save-phone]');
       if (save) {
         var srId = parseInt(save.dataset.srSavePhone, 10);

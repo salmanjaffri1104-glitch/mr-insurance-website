@@ -7,8 +7,8 @@
 <meta name="description" content="Mr Insurance — Team WhatsApp Dashboard. Premium due reminders for Ali Salman and his State Life team.">
 <title>Mr Insurance Dashboard</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="logo.png" type="image/png">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -17,7 +17,7 @@
 <!-- data is in this page; all data comes from the API after login. -->
 <div id="login-screen" class="login-screen">
   <div class="login-card">
-    <img class="login-logo" src="logo.png" alt="Mr Insurance logo">
+    <div class="login-logo">MI</div>
     <h1>Mr Insurance Dashboard</h1>
     <p class="login-sub">Ali Salman ya SR — apna code daalein</p>
     <form id="login-form">
@@ -40,13 +40,10 @@
 <!-- ============ APP ============ -->
 <div id="app" hidden>
   <header class="app-header">
-    <div class="header-brand">
-      <img class="header-logo" src="logo.png" alt="Mr Insurance logo">
-      <div class="header-text">
+    <div class="header-text">
       <h1>Mr Insurance Dashboard</h1>
       <p id="header-date" class="header-date"></p>
       <p id="header-role" class="header-role"></p>
-      </div>
     </div>
     <button id="logout-btn" class="btn btn-ghost" type="button">Logout</button>
   </header>
@@ -56,6 +53,7 @@
     <button class="tab" data-tab="clients" type="button">Clients</button>
     <button class="tab" data-tab="team" type="button">SR Team</button>
     <button class="tab" data-tab="history" type="button">History</button>
+    <button class="tab" data-tab="inbox" type="button">Inbox</button>
   </nav>
 
   <main>
@@ -93,6 +91,12 @@
     <section id="tab-history" class="tab-panel" hidden>
       <p class="muted">Bheje gaye reminders, SR alerts aur ada shuda premiums ka record.</p>
       <div id="list-history" class="history-list"></div>
+    </section>
+
+    <!-- ---- INBOX TAB (0309 API messages) ---- -->
+    <section id="tab-inbox" class="tab-panel" hidden>
+      <p class="muted">0309-2778578 par aane wale WhatsApp messages. Jawab yahin se bhej sakte hain.</p>
+      <div id="list-inbox" class="history-list"></div>
     </section>
   </main>
 </div>
@@ -132,6 +136,6 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
