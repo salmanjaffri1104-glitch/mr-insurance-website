@@ -761,6 +761,108 @@ a { color: var(--navy); }
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0A2A4A">
 <link rel="apple-touch-icon" href="icon-192.png">
+
+<style>
+/* ===== Windows 12 / NextUI glass refresh (Dec 2026) — visual only ===== */
+:root{
+  --radius:24px; --radius-sm:16px;
+  --glass-light:rgba(255,255,255,.72); --glass-dark:rgba(10,42,74,.55);
+  --glass-border:rgba(255,255,255,.55); --glass-border-dark:rgba(199,162,58,.28);
+  --shadow:0 12px 32px rgba(10,42,74,.10),0 2px 8px rgba(10,42,74,.06),inset 0 1px 0 rgba(255,255,255,.65);
+  --shadow-lift:0 22px 48px rgba(10,42,74,.16),0 6px 16px rgba(10,42,74,.08),0 0 0 1px rgba(199,162,58,.12),inset 0 1px 0 rgba(255,255,255,.7);
+}
+body{
+  background:
+    radial-gradient(1100px 520px at 88% -8%, rgba(199,162,58,.16), transparent 60%),
+    radial-gradient(900px 520px at -10% 22%, rgba(37,99,165,.14), transparent 60%),
+    radial-gradient(800px 600px at 55% 115%, rgba(199,162,58,.10), transparent 60%),
+    linear-gradient(180deg,#F8FAFD 0%,#EFF4FA 55%,#F7F9FC 100%);
+  background-attachment:fixed;
+}
+.container{width:min(1160px,92%)}
+/* Floating glass dock header */
+.site-header{
+  top:12px; width:min(1180px,94%); margin:12px auto 0;
+  border-radius:26px; border:1px solid rgba(255,255,255,.20);
+  background:linear-gradient(180deg,rgba(24,68,112,.72),rgba(8,32,56,.78));
+  -webkit-backdrop-filter:blur(22px) saturate(160%); backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:0 18px 44px rgba(4,16,30,.30),0 0 0 1px rgba(199,162,58,.14),inset 0 1px 0 rgba(255,255,255,.22);
+}
+.header-inner{padding:.7rem 1.1rem}
+.logo-chip{border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.25),inset 0 1px 0 #fff}
+.main-nav a{
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);
+}
+.main-nav a:hover,.main-nav a.active{background:rgba(199,162,58,.22);box-shadow:0 8px 20px rgba(199,162,58,.18),inset 0 1px 0 rgba(255,255,255,.25)}
+.nav-toggle{border-radius:14px;background:rgba(255,255,255,.10);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+/* Hero: futuristic gradient + glass panel */
+.hero{
+  margin-top:14px; padding:3.6rem 0 4.2rem;
+  background:
+    radial-gradient(1000px 520px at 85% -12%, rgba(199,162,58,.34), transparent 60%),
+    radial-gradient(820px 520px at 6% 112%, rgba(56,130,246,.30), transparent 60%),
+    radial-gradient(600px 380px at 50% 40%, rgba(255,255,255,.07), transparent 65%),
+    linear-gradient(155deg,#103A66 0%,#0A2A4A 48%,#05182D 100%);
+}
+.hero .container{
+  background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.13);
+  border-radius:34px; padding:2.6rem 1.6rem 2.8rem;
+  -webkit-backdrop-filter:blur(18px) saturate(150%); backdrop-filter:blur(18px) saturate(150%);
+  box-shadow:0 30px 70px rgba(2,10,22,.38),inset 0 1px 0 rgba(255,255,255,.18);
+}
+.hero h1{font-size:clamp(2.15rem,5.8vw,3.5rem);letter-spacing:-.8px;text-shadow:0 6px 30px rgba(0,0,0,.35)}
+.hero .eyebrow{display:inline-block;padding:.35rem 1rem;border-radius:999px;background:rgba(199,162,58,.14);border:1px solid rgba(199,162,58,.35)}
+.hero-poster{border-radius:30px;border:1px solid rgba(255,255,255,.35);box-shadow:0 28px 60px rgba(0,0,0,.42),0 0 0 6px rgba(199,162,58,.14),0 0 44px rgba(199,162,58,.18)}
+.ticks li::before{box-shadow:0 6px 16px rgba(199,162,58,.35),inset 0 1px 0 rgba(255,255,255,.5)}
+/* Sections & headings */
+.section{padding:4.6rem 0}
+.section-grey{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(234,240,247,.55))}
+.section h2{letter-spacing:-.5px}
+.section h2::after{width:76px;height:5px;background:linear-gradient(90deg,var(--gold),#E7D48F);box-shadow:0 4px 14px rgba(199,162,58,.35)}
+.page-head{margin-top:14px;background:radial-gradient(800px 340px at 90% -20%,rgba(199,162,58,.30),transparent 60%),linear-gradient(155deg,#103A66,#0A2A4A 55%,#05182D)}
+/* Glass cards */
+.card,.faq-item,.review-card,.ask-card,.leader-card,.advisor-card,.calcbox{
+  background:var(--glass-light); border:1px solid var(--glass-border); border-radius:26px;
+  -webkit-backdrop-filter:blur(16px) saturate(150%); backdrop-filter:blur(16px) saturate(150%);
+  box-shadow:var(--shadow);
+}
+.card:hover,.review-card:hover{transform:translateY(-6px);box-shadow:var(--shadow-lift)}
+.card h3{letter-spacing:-.3px}
+.content .example,.bonus-top{border-radius:20px;box-shadow:var(--shadow)}
+.poster,.content .certificate{border-radius:26px}
+/* Buttons: modern pills with depth */
+.btn{border-radius:999px;box-shadow:0 12px 26px rgba(10,42,74,.18),inset 0 1px 0 rgba(255,255,255,.35);min-height:48px}
+.btn:hover{transform:translateY(-2px);box-shadow:0 18px 36px rgba(10,42,74,.24),0 0 22px rgba(199,162,58,.16),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid rgba(199,162,58,.55);outline-offset:3px}
+/* Inputs & calculators */
+.ask-field input,.ask-field textarea,.ask-field select,.calcbox .cf input,.calcbox .cf select{
+  border-radius:16px;background:rgba(255,255,255,.82);border:1.5px solid rgba(160,180,205,.65);
+  box-shadow:inset 0 1px 2px rgba(10,42,74,.05);min-height:48px;
+}
+.ask-field input:focus,.ask-field textarea:focus,.ask-field select:focus,.calcbox .cf input:focus,.calcbox .cf select:focus{
+  outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(199,162,58,.20),0 8px 20px rgba(10,42,74,.08)}
+.calcbox .cout{border-radius:18px}
+.calcbox .illwrap{border-radius:16px}
+/* Footer */
+.site-footer{background:linear-gradient(180deg,rgba(14,48,84,.96),#05182D);border-top:1px solid rgba(199,162,58,.35)}
+/* Dark mode glass */
+@media (prefers-color-scheme: dark){
+  body{background:radial-gradient(1100px 520px at 88% -8%,rgba(199,162,58,.12),transparent 60%),linear-gradient(180deg,#081726,#0A1F36)}
+  .card,.faq-item,.review-card,.ask-card,.leader-card,.advisor-card,.calcbox{background:rgba(16,41,63,.72);border-color:rgba(255,255,255,.10)}
+  .ask-field input,.ask-field textarea,.ask-field select,.calcbox .cf input,.calcbox .cf select{background:rgba(12,33,56,.85)}
+}
+/* Mobile */
+@media (max-width:640px){
+  .site-header{top:8px;margin-top:8px;border-radius:20px}
+  .hero{margin-top:10px;padding:2.4rem 0 3rem}
+  .hero .container{border-radius:26px;padding:2rem 1.1rem 2.2rem}
+  .section{padding:3.2rem 0}
+  .btn-row .btn{width:100%;max-width:420px}
+}
+@media (prefers-reduced-motion:reduce){.card:hover,.review-card:hover,.btn:hover{transform:none}}
+</style>
 </head>
 <body>
 
