@@ -55,6 +55,7 @@ input, select { font: inherit; }
   margin: 0 auto 14px;
   border-radius: 50%;
   object-fit: cover;
+  max-width: 100%;
 }
 .login-logo {
   width: 64px; height: 64px;
