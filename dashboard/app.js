@@ -219,10 +219,8 @@
     if (teamTab) teamTab.hidden = sr;
     var teamPanel = $('tab-team');
     if (teamPanel && sr) teamPanel.hidden = true;
-    var inboxTab = document.querySelector('[data-tab="inbox"]');
-    if (inboxTab) inboxTab.hidden = sr;
-    var inboxPanel = $('tab-inbox');
-    if (inboxPanel && sr) inboxPanel.hidden = true;
+    // The Inbox tab stays visible for SRs: the server only sends them
+    // their own clients' messages.
     $('client-sr-filter').hidden = sr;
     $('f-sr-row').hidden = sr;
     var roleEl = $('header-role');
@@ -254,13 +252,45 @@
     }
     el.innerHTML = state.messages.map(function (m) {
       var when = m.createdAt ? m.createdAt.replace('T', ' ').slice(0, 16) : '';
-      var who = (m.name ? esc(m.name) + ' • ' : '') + esc(m.waId || '');
+      var who = (m.clientName ? esc(m.clientName) + ' • ' : (m.name ? esc(m.name) + ' • ' : '')) + esc(m.waId || '');
       var label = m.direction === 'out' ? 'Jawab' : 'Message';
-      var html = '<div class="history-item"><span class="tag">' + label + '</span><div><b>' + who + '</b><br>' +
+      var tag = label;
+      if (!isSr()) {
+        // Admin sees who owns each thread: a round-robin lead assignment
+        // ("Lead → SR"), a sheet client ("SR: …"), or a new number.
+        // Interested leads (replied after the auto-reply) are flagged.
+        if (m.interested) tag += ' • Interested';
+        if (m.assignedSrName) {
+          tag += ' • Lead → ' + esc(m.assignedSrName);
+          if (m.srName && m.srName !== m.assignedSrName) tag += ' • SR: ' + esc(m.srName);
+        } else if (m.srName) tag += ' • SR: ' + esc(m.srName);
+        else tag += ' • Naya number';
+      }
+      var html = '<div class="history-item"><span class="tag">' + tag + '</span><div><b>' + who + '</b><br>' +
         esc(m.body) + '</div><time>' + esc(when) + '</time>';
       if (m.direction === 'in') {
-        html += '<div class="sr-phone-row"><input type="text" placeholder="Jawab likhein…" data-wa-reply-text="' + esc(m.waId) + '">' +
-          '<button class="btn btn-small btn-whatsapp" data-wa-reply="' + esc(m.waId) + '">Bhejein</button></div>';
+        if (isSr()) {
+          // SRs reply from their own number, not from the 0309 API.
+          var link = waLink(m.waId, '');
+          if (link) {
+            html += '<div class="sr-phone-row"><a class="btn btn-small btn-whatsapp" href="' + link +
+              '" target="_blank" rel="noopener">Apne number se jawab dein</a></div>';
+          }
+        } else {
+          html += '<div class="sr-phone-row"><input type="text" placeholder="Jawab likhein…" data-wa-reply-text="' + esc(m.waId) + '">' +
+            '<button class="btn btn-small btn-whatsapp" data-wa-reply="' + esc(m.waId) + '">Bhejein</button></div>';
+          if (m.assignedSrName) {
+            html += '<div class="sr-phone-row"><button class="btn btn-small" data-lead-release="' + esc(m.waId) + '">Assign hata dein</button></div>';
+          }
+          // Admin assign / reassign: any SR in the team (except Ali id 1 —
+          // the admin already sees everything). Auto round-robin is the
+          // default; this is the manual override.
+          var opts = state.srs.filter(function (s) { return s.id !== 1; }).map(function (s) {
+            return '<option value="' + s.id + '"' + (m.assignedSrId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+          }).join('');
+          html += '<div class="sr-phone-row"><select data-lead-assign-sr="' + esc(m.waId) + '">' + opts + '</select>' +
+            '<button class="btn btn-small" data-lead-assign="' + esc(m.waId) + '">' + (m.assignedSrId ? 'SR badlein' : 'SR ko assign karein') + '</button></div>';
+        }
       }
       return html + '</div>';
     }).join('');
@@ -633,6 +663,30 @@
         try {
           await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
           toast('Jawab bhej diya.');
+          await loadInbox();
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
+      var release = ev.target.closest('[data-lead-release]');
+      if (release) {
+        var waId = release.dataset.leadRelease;
+        try {
+          await api('/api/lead-assignments/' + encodeURIComponent(waId) + '/release', { method: 'POST' });
+          toast('Assign hata diya — lead wapas admin ke paas hai.');
+          await loadInbox();
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
+      var assign = ev.target.closest('[data-lead-assign]');
+      if (assign) {
+        var waId2 = assign.dataset.leadAssign;
+        var row = assign.closest('.sr-phone-row');
+        var sel = row ? row.querySelector('select') : null;
+        var srId = sel ? parseInt(sel.value, 10) : 0;
+        if (!srId) { toast('Pehle SR chunein.'); return; }
+        try {
+          await api('/api/lead-assignments/' + encodeURIComponent(waId2) + '/assign', { method: 'POST', body: { srId: srId } });
+          toast('Lead assign kar diya.');
           await loadInbox();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
