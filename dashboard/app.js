@@ -419,8 +419,17 @@
         '<button class="btn btn-small btn-whatsapp" data-sr-alert-all="' + sr.id + '"' +
         (sr.phone && dueClients.length ? '' : ' disabled') + '>Sab Due Clients ka Alert Bhejein</button></div>' +
         '<div class="sr-phone-row"><input type="tel" placeholder="SR ka number (03xx-xxxxxxx)" value="' + esc(sr.phone || '') + '" data-sr-phone="' + sr.id + '">' +
-        '<button class="btn btn-small" data-sr-save-phone="' + sr.id + '">Number Save Karein</button></div>' +
-        note + '</article>';
+        '<button class="btn btn-small" data-sr-save-phone="' + sr.id + '">Number Save Karein</button></div>';
+      // Admin-controlled auto leads (added 11 Dec 2026): which SRs get
+      // auto-assigned interested leads, and where their WhatsApp alert
+      // goes. Ali (id 1) is never auto-assigned — he sees everything.
+      if (sr.id !== 1) {
+        html += '<div class="sr-phone-row"><label><input type="checkbox" data-lead-auto="' + sr.id + '"' + (sr.autoEnabled ? ' checked' : '') + '> Auto lead — interested leads is SR ko bhi milenge</label></div>' +
+          '<div class="sr-phone-row"><input type="tel" placeholder="WhatsApp number (lead alert) — 03xx-xxxxxxx" value="' + esc(sr.waNumber || '') + '" data-sr-wa="' + sr.id + '">' +
+          '<button class="btn btn-small" data-sr-save-wa="' + sr.id + '">Alert Number Save Karein</button></div>' +
+          '<p class="hint">Lead milte hi is SR ko WhatsApp alert jayega (template, lagbhag Rs 4). Number khali ho to alert nahi jayega — lead phir bhi milega.</p>';
+      }
+      html += note + '</article>';
       return html;
     }).join('');
   }
@@ -685,9 +694,23 @@
         var srId = sel ? parseInt(sel.value, 10) : 0;
         if (!srId) { toast('Pehle SR chunein.'); return; }
         try {
-          await api('/api/lead-assignments/' + encodeURIComponent(waId2) + '/assign', { method: 'POST', body: { srId: srId } });
-          toast('Lead assign kar diya.');
+          var asgRes = await api('/api/lead-assignments/' + encodeURIComponent(waId2) + '/assign', { method: 'POST', body: { srId: srId } });
+          var asgMsg = 'Lead assign kar diya.';
+          if (asgRes.alert) asgMsg += asgRes.alert.sent ? ' SR ko WhatsApp alert bhej diya.' : ' (Alert nahi gaya: ' + (asgRes.alert.reason || 'number nahi hai') + '.)';
+          toast(asgMsg);
           await loadInbox();
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
+      var saveWa = ev.target.closest('[data-sr-save-wa]');
+      if (saveWa) {
+        var srId2 = parseInt(saveWa.dataset.srSaveWa, 10);
+        var input2 = document.querySelector('[data-sr-wa="' + srId2 + '"]');
+        var waNum = input2 ? input2.value.trim() : '';
+        try {
+          await api('/api/srs/' + srId2, { method: 'PUT', body: { waNumber: waNum } });
+          toast(waNum ? 'Alert number save ho gaya.' : 'Alert number hata diya — is SR ko alert nahi jayega.');
+          await loadAll();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
@@ -701,6 +724,23 @@
           toast('SR ka number save ho gaya.');
           await loadAll();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+      }
+    });
+
+    // Auto-lead toggle (SR Team tab): admin chooses which SRs get
+    // auto-assigned interested leads. Change fires for checkboxes.
+    document.addEventListener('change', async function (ev) {
+      var t = ev.target.closest ? ev.target.closest('[data-lead-auto]') : null;
+      if (!t) return;
+      var srId = parseInt(t.dataset.leadAuto, 10);
+      var on = !!t.checked;
+      try {
+        await api('/api/lead-settings', { method: 'POST', body: { srId: srId, enabled: on } });
+        toast(on ? 'Auto lead ON — interested leads is SR ko bhi milenge.' : 'Auto lead OFF — is SR ko auto lead nahi milega.');
+        await loadAll();
+      } catch (e) {
+        if (e.message !== 'unauthorized') toast(e.message);
+        t.checked = !on;
       }
     });
   }
