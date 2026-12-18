@@ -1414,6 +1414,7 @@ body{
             <a class="btn btn-navy" href="kyc-form-individual-life.pdf" download>KYC Form (Individual Life)</a>
             <a class="btn btn-navy" href="crs-self-certification-form-individual.pdf" download>CRS Self-Certification Form (Individual Life)</a>
             <a class="btn btn-navy" href="amendment-letter.pdf" download>Amendment Letter (NB-45)</a>
+            <a class="btn btn-navy" href="change-of-nomination-form.pdf" download>Change of Nomination Form</a>
             <a class="btn btn-navy" href="non-resident-letter.pdf" download>Non-Resident Letter (NB-500)</a>
             <a class="btn btn-navy" href="foreign-additional-questionnaire-form.pdf" download>Foreign Additional Questionnaire</a>
             <a class="btn btn-navy" href="foreign-national-declaration.pdf" download>Foreign National Declaration</a>
@@ -1964,7 +1965,7 @@ body{
           <p class="note">Figures: State Life Rate Book (Nov 2025), Table 71 &middot; Final figures as per State Life policy terms/underwriting</p>
 
           <div class="cta-box">
-            <div class="calcbox" id="calc-personal-pension-plan"><h3>Personal Pension Scheme — Pension Calculator</h3><div class="cgrid"><label class="cf"><span>Single Premium (Rs) — minimum 50,000</span><input id="c-personal-pension-plan-prem" type="number" inputmode="numeric" min="0" placeholder=""></label><label class="cf"><span>Date of Birth (entry age 18 or above)</span><input id="c-personal-pension-plan-age" type="date" inputmode="numeric" min="0" placeholder=""></label><label class="cf"><span>Gender</span><select id="c-personal-pension-plan-sex"><option value="0">Male</option><option value="1">Female</option></select></label></div><button type="button" class="btn btn-gold btn-large" onclick="runCalc('personal-pension-plan')">Calculate</button><div class="cout" id="c-personal-pension-plan-out" aria-live="polite"></div><p class="cnote">Pension is guaranteed for 25 years and then for life, starting from the 8th policy year. Other charges, where applicable, are charged separately as per State Life rules. Final figures are subject to State Life underwriting.<br><b>Example:</b> Single premium Rs 100,000 at age 30 (male) &rarr; Yearly pension Rs 2,352.</p></div>
+            <div class="calcbox" id="calc-personal-pension-plan"><h3>Personal Pension Scheme — Pension Calculator</h3><div class="cgrid"><label class="cf"><span>Single Premium (Rs) — minimum 50,000</span><input id="c-personal-pension-plan-prem" type="number" inputmode="numeric" min="0" placeholder=""></label><label class="cf"><span>Date of Birth (entry age 18 or above)</span><input id="c-personal-pension-plan-age" type="date" inputmode="numeric" min="0" placeholder=""></label><label class="cf"><span>Gender</span><select id="c-personal-pension-plan-sex"><option value="0">Male</option><option value="1">Female</option></select></label></div><button type="button" class="btn btn-gold btn-large" onclick="runCalc('personal-pension-plan')">Calculate</button><div class="cout" id="c-personal-pension-plan-out" aria-live="polite"></div><p class="cnote">Pension is guaranteed for 25 years and then for life, starting from the 8th policy year. Other charges, where applicable, are charged separately as per State Life rules. Final figures are subject to State Life underwriting.<br><b>Example:</b> Single premium Rs 100,000 at age 30 (male) &rarr; Yearly pension Rs 9,408.</p></div>
             <a class="btn btn-whatsapp" href="https://wa.me/923363598210" target="_blank" rel="noopener">Ask on WhatsApp</a>
           </div>
 
@@ -2837,7 +2838,7 @@ function runCalc(slug){
       if(age===null||age<18){showOut(slug,'Please enter a valid date of birth (entry age 18 or above).',1);return;}
       var key=String(Math.min(Math.max(age,20), cfg.maxAge));
       var row=CD.t71[key]; if(!row){showOut(slug,'Age not found in the official chart.',1);return;}
-      var yearly=prem/100000*row[parseInt(sex,10)];
+      var yearly=prem/25000*row[parseInt(sex,10)];
       var h='<div>Age (nearest birthday): <b>'+age+'</b></div><div>Yearly pension: <b>'+fmt(yearly)+'</b> (from the 8th policy year, guaranteed 25 years, then for life)</div>';
       h+='<div>Equivalent sum assured: <b>'+fmt(yearly*25)+'</b></div>';
       if(yearly>36000) h+='<div>As the yearly pension is above Rs 36,000, you may choose monthly pension of about <b>'+fmt(yearly/12)+' / month</b> instead.</div>';
