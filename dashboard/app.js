@@ -250,7 +250,22 @@
       el.innerHTML = '<p class="empty">Abhi koi message nahi aya.</p>';
       return;
     }
-    el.innerHTML = '<div class="sr-phone-row"><label><input type="checkbox" id="inbox-select-all"> Select All</label><button class="btn btn-small" id="inbox-delete-selected">Delete Selected</button></div>' + state.messages.map(function (m) {
+    if (!state.openThread) {
+      var threads = {}, order = [];
+      state.messages.forEach(function (m) {
+        if (!threads[m.waId]) { threads[m.waId] = []; order.push(m.waId); }
+        threads[m.waId].push(m);
+      });
+      el.innerHTML = order.map(function (waId) {
+        var list = threads[waId], last = list[0];
+        var who = (last.clientName || last.name || '') + (last.clientName || last.name ? ' \u2022 ' : '') + waId;
+        var when = last.createdAt ? last.createdAt.replace('T', ' ').slice(0, 16) : '';
+        return '<div class="history-item" data-thread="' + esc(waId) + '" style="cursor:pointer"><div><b>' + esc(who) + '</b><br>' + esc(last.body) + '</div><time>' + esc(when) + ' \u2022 ' + list.length + ' messages</time></div>';
+      }).join('');
+      return;
+    }
+    var msgs = state.messages.filter(function (m) { return m.waId === state.openThread; }).slice().reverse();
+    el.innerHTML = '<div class="sr-phone-row"><button class="btn btn-small" id="inbox-back">\u2190 Wapas</button><label><input type="checkbox" id="inbox-select-all"> Select All</label><button class="btn btn-small" id="inbox-delete-selected">Delete Selected</button></div>' + msgs.map(function (m) {
       var when = m.createdAt ? m.createdAt.replace('T', ' ').slice(0, 16) : '';
       var who = (m.clientName ? esc(m.clientName) + ' • ' : (m.name ? esc(m.name) + ' • ' : '')) + esc(m.waId || '');
       var label = m.direction === 'out' ? 'Jawab' : 'Message';
@@ -694,6 +709,9 @@
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
+      var thread = ev.target.closest('[data-thread]');
+      if (thread) { state.openThread = thread.dataset.thread; renderInbox(); return; }
+      if (ev.target.id === 'inbox-back') { state.openThread = null; renderInbox(); return; }
       var release = ev.target.closest('[data-lead-release]');
       if (release) {
         var waId = release.dataset.leadRelease;
