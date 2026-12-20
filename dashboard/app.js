@@ -250,7 +250,7 @@
       el.innerHTML = '<p class="empty">Abhi koi message nahi aya.</p>';
       return;
     }
-    el.innerHTML = state.messages.map(function (m) {
+    el.innerHTML = '<div class="sr-phone-row"><label><input type="checkbox" id="inbox-select-all"> Select All</label><button class="btn btn-small" id="inbox-delete-selected">Delete Selected</button></div>' + state.messages.map(function (m) {
       var when = m.createdAt ? m.createdAt.replace('T', ' ').slice(0, 16) : '';
       var who = (m.clientName ? esc(m.clientName) + ' • ' : (m.name ? esc(m.name) + ' • ' : '')) + esc(m.waId || '');
       var label = m.direction === 'out' ? 'Jawab' : 'Message';
@@ -672,6 +672,24 @@
         try {
           await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
           toast('Jawab bhej diya.');
+          await loadInbox();
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
+      if (ev.target.id === 'inbox-select-all') {
+        document.querySelectorAll('.inbox-check').forEach(function (c) { c.checked = ev.target.checked; });
+        return;
+      }
+      var delSel = ev.target.closest('#inbox-delete-selected');
+      var delOne = ev.target.closest('[data-inbox-delete]');
+      if (delSel || delOne) {
+        var ids = delOne ? [parseInt(delOne.dataset.inboxDelete, 10)]
+          : Array.from(document.querySelectorAll('.inbox-check:checked')).map(function (c) { return parseInt(c.value, 10); });
+        if (!ids.length) { toast('Pehle message select karein.'); return; }
+        if (!confirm(ids.length + ' message delete kar dein?')) return;
+        try {
+          await api('/api/wa-messages/delete', { method: 'POST', body: { ids: ids } });
+          toast('Delete ho gaya.');
           await loadInbox();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
