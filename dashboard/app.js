@@ -266,7 +266,7 @@
         } else if (m.srName) tag += ' • SR: ' + esc(m.srName);
         else tag += ' • Naya number';
       }
-      var html = '<div class="history-item"><span class="tag">' + tag + '</span><div><b>' + who + '</b><br>' +
+      var html = '<div class="history-item"><input type="checkbox" class="inbox-check" value="' + m.id + '"><button class="btn btn-small" data-inbox-delete="' + m.id + '">Delete</button><span class="tag">' + tag + '</span><div><b>' + who + '</b><br>' +
         esc(m.body) + '</div><time>' + esc(when) + '</time>';
       if (m.direction === 'in') {
         if (isSr()) {
