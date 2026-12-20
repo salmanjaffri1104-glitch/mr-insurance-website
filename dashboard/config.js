@@ -8,5 +8,5 @@
 // owner on the login screen, checked once by the Worker, and kept only in
 // this browser tab's session memory (sessionStorage). Closing the tab logs out.
 window.APP_CONFIG = {
-  API_BASE: "https://mr-insurance-dashboard-api.mrinsurance.workers.dev"
+  API_BASE: "https://api.mrinsurance.pk"
 };
