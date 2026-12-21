@@ -415,7 +415,8 @@
       var isTakaful = String(cl.policyNo || '').indexOf('1225') === 0
         || /takaful/i.test(cl.planName || '');
       var monthIndex = commYear * 12 + (commMonth - 1);
-      while (true) {
+      var firstYearEnd = monthIndex + 12;
+      while (monthIndex < firstYearEnd) {
         var y = Math.floor(monthIndex / 12);
         if (y > currentYear) break;
         var m = (monthIndex % 12) + 1;
