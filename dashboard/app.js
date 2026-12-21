@@ -406,7 +406,7 @@
       }
     });
     $('aaj-summary').innerHTML += Object.keys(years).sort().map(function (y) {
-      return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 ' + esc(fmtRs(years[y].amt)) + ' business</div></div>';
+      return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 Kul ' + esc(fmtRs(years[y].amt)) + '<br>Takaful ' + esc(fmtRs(years[y].tak)) + ' \u2022 Conventional ' + esc(fmtRs(years[y].conv)) + '</div></div>';
     }).join('');
     $('header-date').textContent = 'Aaj: ' + fmtDate(dash.today);
     var sections = [['list-overdue', dash.due.overdue], ['list-due-today', dash.due.dueToday], ['list-upcoming', dash.due.upcoming7]];
