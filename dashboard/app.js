@@ -394,27 +394,17 @@
     (state.clients || []).forEach(function (cl) {
       var y = (cl.commencement || cl.nextDueDate || '').slice(0, 4); if (y > String(new Date().getFullYear())) y = String(new Date().getFullYear());
       if (!y) return;
-      if (!years[y]) years[y] = { n: 0, amt: 0 };
+      if (!years[y]) years[y] = { n: 0, amt: 0, tak: 0, conv: 0 };
       years[y].n++;
       var per = cl.frequency === 'monthly' ? 12 : cl.frequency === 'quarterly' ? 4 : cl.frequency === 'half-yearly' ? 2 : 1;
       var startMonth = parseInt((cl.commencement || '2026-01').slice(5, 7), 10) || 1;
       var step = 12 / per;
       for (var k = 0; k < per; k++) {
         var yy = String(parseInt(y, 10) + Math.floor((startMonth - 1 + k * step) / 12));
-        if (!years[yy]) years[yy] = { n: 0, amt: 0 };
-        years[yy].amt += (cl.premiumAmount || 0);
+        if (!years[yy]) years[yy] = { n: 0, amt: 0, tak: 0, conv: 0 };
+        years[yy].amt += (cl.premiumAmount || 0); if (String(cl.policyNo || '').indexOf('1225') === 0) years[yy].tak += (cl.premiumAmount || 0); else years[yy].conv += (cl.premiumAmount || 0);
       }
     });
-    var tak = 0, conv = 0;
-    (state.clients || []).forEach(function (cl) {
-      if (String(cl.policyNo || '').indexOf('1225') === 0) tak += (cl.premiumAmount || 0); else conv += (cl.premiumAmount || 0);
-    });
-    $('aaj-summary').innerHTML += '<div class="summary-card"><div class="num">' + esc(fmtRs(tak)) + '</div><div class="lbl">Takaful business</div></div>' +
-      '<div class="summary-card"><div class="num">' + esc(fmtRs(conv)) + '</div><div class="lbl">Conventional business</div></div>' +
-      '<div class="summary-card"><div class="num">' + esc(fmtRs(tak + conv)) + '</div><div class="lbl">Kul business</div></div>';
-    var irt = 0, irtN = 0;
-    (state.clients || []).forEach(function (cl) { if (cl.srId === 7) { irt += (cl.premiumAmount || 0); irtN++; } });
-    $('aaj-summary').innerHTML += '<div class="summary-card"><div class="num">' + esc(fmtRs(irt)) + '</div><div class="lbl">SM business (Irtiza) \u2022 ' + irtN + ' clients</div></div>';
     $('aaj-summary').innerHTML += Object.keys(years).sort().map(function (y) {
       return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 ' + esc(fmtRs(years[y].amt)) + ' business</div></div>';
     }).join('');
