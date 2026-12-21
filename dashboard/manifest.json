@@ -1,1 +1,1 @@
-{"name":"Mr Insurance Dashboard","short_name":"Mr Insurance","start_url":"/dashboard/","display":"standalone","background_color":"#0a2a5e","theme_color":"#0a2a5e","icons":[{"src":"/mr-insurance-logo.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Mr Insurance Dashboard","short_name":"Mr Insurance","start_url":"./","display":"standalone","background_color":"#0a2a5e","theme_color":"#0a2a5e","icons":[{"src":"../mr-insurance-logo.png","sizes":"512x512","type":"image/png"}]}
