@@ -412,6 +412,9 @@
     $('aaj-summary').innerHTML += '<div class="summary-card"><div class="num">' + esc(fmtRs(tak)) + '</div><div class="lbl">Takaful business</div></div>' +
       '<div class="summary-card"><div class="num">' + esc(fmtRs(conv)) + '</div><div class="lbl">Conventional business</div></div>' +
       '<div class="summary-card"><div class="num">' + esc(fmtRs(tak + conv)) + '</div><div class="lbl">Kul business</div></div>';
+    var irt = 0, irtN = 0;
+    (state.clients || []).forEach(function (cl) { if (cl.srId === 7) { irt += (cl.premiumAmount || 0); irtN++; } });
+    $('aaj-summary').innerHTML += '<div class="summary-card"><div class="num">' + esc(fmtRs(irt)) + '</div><div class="lbl">SM business (Irtiza) \u2022 ' + irtN + ' clients</div></div>';
     $('aaj-summary').innerHTML += Object.keys(years).sort().map(function (y) {
       return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 ' + esc(fmtRs(years[y].amt)) + ' business</div></div>';
     }).join('');
