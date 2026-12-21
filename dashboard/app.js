@@ -471,9 +471,10 @@
     });
     el.innerHTML = Object.keys(boxes).map(function (key) {
       var items = boxes[key];
-      return '<div class="history-item"><div><b>' + esc(key) + '</b> \u2014 ' + items.length + ' dafa ' +
-        '<button class="btn btn-small" data-hist-del="' + esc(key) + '">Delete</button></div>' +
-        items.map(function (h) { return '<div>' + esc(h.detail) + '</div><time>' + esc((h.createdAt||'').replace('T',' ').slice(0,16)) + '</time>'; }).join('') + '</div>';
+      var open = state.histOpen === key;
+      return '<div class="history-item"><div data-hist-open="' + esc(key) + '" style="cursor:pointer"><b>' + esc(key) + '</b> \u2014 ' + items.length + ' dafa</div>' +
+        (open ? items.map(function (h) { return '<div>' + esc(h.detail) + '</div><time>' + esc((h.createdAt||'').replace('T',' ').slice(0,16)) + '</time>'; }).join('') +
+        '<div><button class="btn btn-small" data-hist-del="' + esc(key) + '">History Delete</button></div>' : '') + '</div>';
     }).join('');
   }
 
@@ -723,6 +724,8 @@
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
+      var ho = ev.target.closest('[data-hist-open]');
+      if (ho) { state.histOpen = state.histOpen === ho.dataset.histOpen ? null : ho.dataset.histOpen; renderHistory(); return; }
       var hd = ev.target.closest('[data-hist-del]');
       if (hd && confirm('Is client ki history delete kar dun?')) {
         api('/api/history/delete', { method: 'POST', body: { key: hd.dataset.histDel } }).then(loadAll);
