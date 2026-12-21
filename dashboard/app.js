@@ -405,6 +405,13 @@
         years[yy].amt += (cl.premiumAmount || 0);
       }
     });
+    var tak = 0, conv = 0;
+    (state.clients || []).forEach(function (cl) {
+      if (String(cl.policyNo || '').indexOf('1225') === 0) tak += (cl.premiumAmount || 0); else conv += (cl.premiumAmount || 0);
+    });
+    $('aaj-summary').innerHTML += '<div class="summary-card"><div class="num">' + esc(fmtRs(tak)) + '</div><div class="lbl">Takaful business</div></div>' +
+      '<div class="summary-card"><div class="num">' + esc(fmtRs(conv)) + '</div><div class="lbl">Conventional business</div></div>' +
+      '<div class="summary-card"><div class="num">' + esc(fmtRs(tak + conv)) + '</div><div class="lbl">Kul business</div></div>';
     $('aaj-summary').innerHTML += Object.keys(years).sort().map(function (y) {
       return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 ' + esc(fmtRs(years[y].amt)) + ' business</div></div>';
     }).join('');
