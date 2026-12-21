@@ -420,7 +420,7 @@
       if (!q) return true;
       return (c.name + ' ' + (c.policyNo || '') + ' ' + (c.phone || '')).toLowerCase().indexOf(q) !== -1;
     });
-    $('clients-count').textContent = list.length + ' clients dikhaye ja rahe hain (kul ' + state.clients.length + ')';
+    $('clients-count').innerHTML = list.length + ' clients dikhaye ja rahe hain (kul ' + state.clients.length + ')' + (state.yearFilter ? ' <button class="btn btn-small" id="year-back">\u2190 Wapas</button>' : '');
     $('list-clients').innerHTML = list.length
       ? list.map(function (c) { return clientCardHTML(c, { manage: true }); }).join('')
       : '<p class="empty">Koi client nahi mila.</p>';
@@ -720,6 +720,7 @@
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
+      if (ev.target.id === 'year-back') { state.yearFilter = null; renderClients(); document.querySelector('[data-tab="aaj"]') && document.querySelector('[data-tab="aaj"]').click(); return; }
       var yb = ev.target.closest('[data-year]');
       if (yb) { state.yearFilter = yb.dataset.year; document.querySelector('[data-tab="clients"]') && document.querySelector('[data-tab="clients"]').click(); renderClients(); return; }
       var thread = ev.target.closest('[data-thread]');
