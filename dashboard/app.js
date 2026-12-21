@@ -463,18 +463,21 @@
   function renderHistory() {
     var el = $('list-history');
     if (!state.history.length) { el.innerHTML = '<p class="empty">Abhi koi record nahi hai.</p>'; return; }
-    var boxes = {};
+    var boxes = {}, titles = {};
     state.history.forEach(function (h) {
-      var key = h.detail.replace(/, Rs [0-9]+.*/, '');
-      if (!boxes[key]) boxes[key] = [];
+      // One box per client policy, whatever the record type (reminder,
+      // premium paid, SR alert) — payment ke baad poora box delete hota hai.
+      var pol = (h.detail.match(/\(policy ([0-9]+)\)/) || [])[1];
+      var key = pol ? 'policy ' + pol : h.detail.replace(/, Rs [0-9]+.*/, '');
+      if (!boxes[key]) { boxes[key] = []; titles[key] = h.detail.replace(/, Rs [0-9]+.*/, ''); }
       boxes[key].push(h);
     });
     el.innerHTML = Object.keys(boxes).map(function (key) {
       var items = boxes[key];
       var open = state.histOpen === key;
-      return '<div class="history-item"><div data-hist-open="' + esc(key) + '" style="cursor:pointer"><b>' + esc(key) + '</b> \u2014 ' + items.length + ' dafa</div>' +
-        (open ? items.map(function (h) { return '<div>' + esc(h.detail) + '</div><time>' + esc((h.createdAt||'').replace('T',' ').slice(0,16)) + '</time>'; }).join('') +
-        '<div><button class="btn btn-small" data-hist-del="' + esc(key) + '">History Delete</button></div>' : '') + '</div>';
+      return '<div class="history-item"><div data-hist-open="' + esc(key) + '" style="cursor:pointer"><b>' + esc(titles[key]) + '</b> \u2014 ' + items.length + ' dafa</div>' +
+        '<div><button class="btn btn-small" data-hist-del="' + esc(key) + '">History Delete</button></div>' +
+        (open ? items.map(function (h) { return '<div>' + esc(h.detail) + '</div><time>' + esc((h.createdAt||'').replace('T',' ').slice(0,16)) + '</time>'; }).join('') : '') + '</div>';
     }).join('');
   }
 
@@ -728,7 +731,14 @@
       if (ho) { state.histOpen = state.histOpen === ho.dataset.histOpen ? null : ho.dataset.histOpen; renderHistory(); return; }
       var hd = ev.target.closest('[data-hist-del]');
       if (hd && confirm('Is client ki history delete kar dun?')) {
-        api('/api/history/delete', { method: 'POST', body: { key: hd.dataset.histDel } }).then(loadAll);
+        try {
+          var delRes = await api('/api/history/delete', { method: 'POST', body: { key: hd.dataset.histDel } });
+          state.histOpen = null;
+          // History tab dobara load karein — loadAll() history refresh nahi
+          // karta tha, is liye delete ke baad bhi box screen par rehta tha.
+          await loadHistory();
+          toast(delRes && delRes.deleted ? 'History delete ho gayi.' : 'Ye history pehle hi delete ho chuki thi.');
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
       if (ev.target.id === 'year-back') { state.yearFilter = null; renderClients(); document.querySelector('[data-tab="aaj"]') && document.querySelector('[data-tab="aaj"]').click(); return; }
