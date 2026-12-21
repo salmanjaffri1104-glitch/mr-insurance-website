@@ -462,15 +462,18 @@
 
   function renderHistory() {
     var el = $('list-history');
-    if (!state.history.length) {
-      el.innerHTML = '<p class="empty">Abhi koi record nahi hai.</p>';
-      return;
-    }
-    el.innerHTML = state.history.map(function (h) {
-      var label = h.type === 'reminder' ? 'Reminder' : h.type === 'sr_alert' ? 'SR Alert' : 'Payment';
-      var when = h.createdAt ? h.createdAt.replace('T', ' ').slice(0, 16) : '';
-      return '<div class="history-item"><span class="tag ' + esc(h.type) + '">' + label + '</span><div>' +
-        esc(h.detail) + '</div><time>' + esc(when) + '</time></div>';
+    if (!state.history.length) { el.innerHTML = '<p class="empty">Abhi koi record nahi hai.</p>'; return; }
+    var boxes = {};
+    state.history.forEach(function (h) {
+      var key = h.detail.replace(/, Rs [0-9]+.*/, '');
+      if (!boxes[key]) boxes[key] = [];
+      boxes[key].push(h);
+    });
+    el.innerHTML = Object.keys(boxes).map(function (key) {
+      var items = boxes[key];
+      return '<div class="history-item"><div><b>' + esc(key) + '</b> \u2014 ' + items.length + ' dafa ' +
+        '<button class="btn btn-small" data-hist-del="' + esc(key) + '">Delete</button></div>' +
+        items.map(function (h) { return '<div>' + esc(h.detail) + '</div><time>' + esc((h.createdAt||'').replace('T',' ').slice(0,16)) + '</time>'; }).join('') + '</div>';
     }).join('');
   }
 
@@ -718,6 +721,11 @@
           toast('Delete ho gaya.');
           await loadInbox();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
+      var hd = ev.target.closest('[data-hist-del]');
+      if (hd && confirm('Is client ki history delete kar dun?')) {
+        api('/api/history/delete', { method: 'POST', body: { key: hd.dataset.histDel } }).then(loadAll);
         return;
       }
       if (ev.target.id === 'year-back') { state.yearFilter = null; renderClients(); document.querySelector('[data-tab="aaj"]') && document.querySelector('[data-tab="aaj"]').click(); return; }
