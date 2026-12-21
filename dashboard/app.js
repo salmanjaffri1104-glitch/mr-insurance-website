@@ -392,13 +392,13 @@
       '<div class="summary-card"><div class="num">' + c.totalClients + '</div><div class="lbl">Kul clients</div></div>';
     var years = {};
     (state.clients || []).forEach(function (cl) {
-      var y = (cl.commencement || cl.nextDueDate || '').slice(0, 4);
+      var y = (cl.commencement || cl.nextDueDate || '').slice(0, 4); if (y > String(new Date().getFullYear())) y = String(new Date().getFullYear());
       if (!y) return;
       if (!years[y]) years[y] = { n: 0, amt: 0 };
       years[y].n++; years[y].amt += (cl.premiumAmount || 0);
     });
     $('aaj-summary').innerHTML += Object.keys(years).sort().map(function (y) {
-      return '<div class="summary-card"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 ' + esc(fmtRs(years[y].amt)) + ' business</div></div>';
+      return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 ' + esc(fmtRs(years[y].amt)) + ' business</div></div>';
     }).join('');
     $('header-date').textContent = 'Aaj: ' + fmtDate(dash.today);
     var sections = [['list-overdue', dash.due.overdue], ['list-due-today', dash.due.dueToday], ['list-upcoming', dash.due.upcoming7]];
@@ -415,6 +415,7 @@
     var q = ($('client-search').value || '').toLowerCase();
     var srFilter = $('client-sr-filter').value;
     var list = state.clients.filter(function (c) {
+      if (state.yearFilter) { var yy=(c.commencement||c.nextDueDate||'').slice(0,4); if (yy > String(new Date().getFullYear())) yy=String(new Date().getFullYear()); if (yy !== state.yearFilter) return false; }
       if (srFilter && String(c.srId) !== srFilter) return false;
       if (!q) return true;
       return (c.name + ' ' + (c.policyNo || '') + ' ' + (c.phone || '')).toLowerCase().indexOf(q) !== -1;
@@ -719,6 +720,8 @@
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
+      var yb = ev.target.closest('[data-year]');
+      if (yb) { state.yearFilter = yb.dataset.year; document.querySelector('[data-tab="clients"]') && document.querySelector('[data-tab="clients"]').click(); renderClients(); return; }
       var thread = ev.target.closest('[data-thread]');
       if (thread) { state.openThread = thread.dataset.thread; renderInbox(); return; }
       if (ev.target.id === 'inbox-back') { state.openThread = null; renderInbox(); return; }
