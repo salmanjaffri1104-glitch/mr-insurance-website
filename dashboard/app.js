@@ -395,7 +395,15 @@
       var y = (cl.commencement || cl.nextDueDate || '').slice(0, 4); if (y > String(new Date().getFullYear())) y = String(new Date().getFullYear());
       if (!y) return;
       if (!years[y]) years[y] = { n: 0, amt: 0 };
-      years[y].n++; years[y].amt += (cl.premiumAmount || 0);
+      years[y].n++;
+      var per = cl.frequency === 'monthly' ? 12 : cl.frequency === 'quarterly' ? 4 : cl.frequency === 'half-yearly' ? 2 : 1;
+      var startMonth = parseInt((cl.commencement || '2026-01').slice(5, 7), 10) || 1;
+      var step = 12 / per;
+      for (var k = 0; k < per; k++) {
+        var yy = String(parseInt(y, 10) + Math.floor((startMonth - 1 + k * step) / 12));
+        if (!years[yy]) years[yy] = { n: 0, amt: 0 };
+        years[yy].amt += (cl.premiumAmount || 0);
+      }
     });
     $('aaj-summary').innerHTML += Object.keys(years).sort().map(function (y) {
       return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 ' + esc(fmtRs(years[y].amt)) + ' business</div></div>';
