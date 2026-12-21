@@ -390,6 +390,16 @@
       '<div class="summary-card amber"><div class="num">' + c.dueToday + '</div><div class="lbl">Aaj due • ' + esc(fmtRs(c.dueTodayAmount)) + '</div></div>' +
       '<div class="summary-card green"><div class="num">' + c.upcoming7 + '</div><div class="lbl">Agle 7 din • ' + esc(fmtRs(c.upcoming7Amount)) + '</div></div>' +
       '<div class="summary-card"><div class="num">' + c.totalClients + '</div><div class="lbl">Kul clients</div></div>';
+    var years = {};
+    (state.clients || []).forEach(function (cl) {
+      var y = (cl.commencement || cl.nextDueDate || '').slice(0, 4);
+      if (!y) return;
+      if (!years[y]) years[y] = { n: 0, amt: 0 };
+      years[y].n++; years[y].amt += (cl.premiumAmount || 0);
+    });
+    $('aaj-summary').innerHTML += Object.keys(years).sort().map(function (y) {
+      return '<div class="summary-card"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 ' + esc(fmtRs(years[y].amt)) + ' business</div></div>';
+    }).join('');
     $('header-date').textContent = 'Aaj: ' + fmtDate(dash.today);
     var sections = [['list-overdue', dash.due.overdue], ['list-due-today', dash.due.dueToday], ['list-upcoming', dash.due.upcoming7]];
     sections.forEach(function (pair) {
