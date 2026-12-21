@@ -390,23 +390,47 @@
       '<div class="summary-card amber"><div class="num">' + c.dueToday + '</div><div class="lbl">Aaj due • ' + esc(fmtRs(c.dueTodayAmount)) + '</div></div>' +
       '<div class="summary-card green"><div class="num">' + c.upcoming7 + '</div><div class="lbl">Agle 7 din • ' + esc(fmtRs(c.upcoming7Amount)) + '</div></div>' +
       '<div class="summary-card"><div class="num">' + c.totalClients + '</div><div class="lbl">Kul clients</div></div>';
+    // Saal ka business = us saal mein ada hui har qist (renewal bhi).
+    // 2025 ki Takaful policy 2026 mein chali to us ki 2026 wali qistein
+    // 2026 ke box mein aayengi. Qist tab count hoti hai jab woh next due
+    // date se pehle ki ho, yaani Ada Ho Gaya ke baad due date aage badh
+    // gayi ho. Aane wale saal ka box nahi banta; woh saal aane par
+    // qistein khud usi saal ke box mein judti jayengi.
     var years = {};
-    (state.clients || []).forEach(function (cl) {
-      var y = (cl.commencement || cl.nextDueDate || '').slice(0, 4); if (y > String(new Date().getFullYear())) y = String(new Date().getFullYear());
-      if (!y) return;
+    var currentYear = new Date().getFullYear();
+    function yearBox(y) {
       if (!years[y]) years[y] = { n: 0, amt: 0, tak: 0, conv: 0 };
-      years[y].n++;
-      var per = cl.frequency === 'monthly' ? 12 : cl.frequency === 'quarterly' ? 4 : cl.frequency === 'half-yearly' ? 2 : 1;
-      var startMonth = parseInt((cl.commencement || '2026-01').slice(5, 7), 10) || 1;
-      var step = 12 / per;
-      for (var k = 0; k < per; k++) {
-        var yy = String(parseInt(y, 10) + Math.floor((startMonth - 1 + k * step) / 12));
-        if (!years[yy]) years[yy] = { n: 0, amt: 0, tak: 0, conv: 0 };
-        years[yy].amt += (cl.premiumAmount || 0); if (String(cl.policyNo || '').indexOf('1225') === 0) years[yy].tak += (cl.premiumAmount || 0); else years[yy].conv += (cl.premiumAmount || 0);
+      return years[y];
+    }
+    (state.clients || []).forEach(function (cl) {
+      var comm = cl.commencement || '';
+      var commYear = parseInt(comm.slice(0, 4), 10);
+      var commMonth = parseInt(comm.slice(5, 7), 10);
+      var commDay = comm.slice(8, 10) || '01';
+      if (!commYear || !commMonth) return;
+      yearBox(Math.min(commYear, currentYear)).n++;
+      var stepMonths = cl.frequency === 'monthly' ? 1
+        : cl.frequency === 'quarterly' ? 3
+        : cl.frequency === 'half-yearly' ? 6 : 12;
+      var isTakaful = String(cl.policyNo || '').indexOf('1225') === 0
+        || /takaful/i.test(cl.planName || '');
+      var monthIndex = commYear * 12 + (commMonth - 1);
+      while (true) {
+        var y = Math.floor(monthIndex / 12);
+        if (y > currentYear) break;
+        var m = (monthIndex % 12) + 1;
+        var instDate = y + '-' + (m < 10 ? '0' : '') + m + '-' + commDay;
+        if (cl.nextDueDate && instDate >= cl.nextDueDate) break;
+        if (!cl.nextDueDate && instDate > (dash.today || todayLocal())) break;
+        var box = yearBox(y);
+        box.amt += (cl.premiumAmount || 0);
+        if (isTakaful) box.tak += (cl.premiumAmount || 0);
+        else box.conv += (cl.premiumAmount || 0);
+        monthIndex += stepMonths;
       }
     });
     $('aaj-summary').innerHTML += Object.keys(years).sort().map(function (y) {
-      return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' clients \u2022 Kul ' + esc(fmtRs(years[y].amt)) + '<br>Takaful ' + esc(fmtRs(years[y].tak)) + ' \u2022 Conventional ' + esc(fmtRs(years[y].conv)) + '</div></div>';
+      return '<div class="summary-card" data-year="' + y + '" style="cursor:pointer"><div class="num">' + y + '</div><div class="lbl">' + years[y].n + ' naye clients \u2022 Kul ' + esc(fmtRs(years[y].amt)) + '<br>Takaful ' + esc(fmtRs(years[y].tak)) + ' \u2022 Conventional ' + esc(fmtRs(years[y].conv)) + '</div></div>';
     }).join('');
     $('header-date').textContent = 'Aaj: ' + fmtDate(dash.today);
     var sections = [['list-overdue', dash.due.overdue], ['list-due-today', dash.due.dueToday], ['list-upcoming', dash.due.upcoming7]];
