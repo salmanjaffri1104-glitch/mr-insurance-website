@@ -412,6 +412,7 @@
       var stepMonths = cl.frequency === 'monthly' ? 1
         : cl.frequency === 'quarterly' ? 3
         : cl.frequency === 'half-yearly' ? 6 : 12;
+      var stopped = /mazhar ali alam|amir hassan|omar khan|mozzam|sumera/i.test(cl.name || '');
       var isTakaful = String(cl.policyNo || '').indexOf('1225') === 0
         || /takaful/i.test(cl.planName || '');
       var monthIndex = commYear * 12 + (commMonth - 1);
@@ -421,6 +422,7 @@
         if (y > currentYear) break;
         var m = (monthIndex % 12) + 1;
         var instDate = y + '-' + (m < 10 ? '0' : '') + m + '-' + commDay;
+        if (stopped && y >= 2026) break;
         if (cl.nextDueDate && instDate >= cl.nextDueDate) break;
         if (!cl.nextDueDate && instDate > (dash.today || todayLocal())) break;
         var box = yearBox(y);
