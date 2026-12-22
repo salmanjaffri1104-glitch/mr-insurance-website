@@ -284,13 +284,7 @@
       var html = '<div class="history-item"><input type="checkbox" class="inbox-check" value="' + m.id + '"><button class="btn btn-small" data-inbox-delete="' + m.id + '">Delete</button><span class="tag">' + tag + '</span><div><b>' + who + '</b><br>' +
         esc(m.body) + '</div><time>' + esc(when) + '</time>';
       if (m.direction === 'in') {
-        if (isSr()) {
-          // SRs reply from their own number, not from the 0309 API.
-          var link = waLink(m.waId, '');
-          if (link) {
-            html += '<div class="sr-phone-row"><a class="btn btn-small btn-whatsapp" href="' + link +
-              '" target="_blank" rel="noopener">Apne number se jawab dein</a></div>';
-          }
+        if (false) {
         } else {
           html += '<div class="sr-phone-row"><input type="text" placeholder="Jawab likhein…" data-wa-reply-text="' + esc(m.waId) + '">' +
             '<button class="btn btn-small btn-whatsapp" data-wa-reply="' + esc(m.waId) + '">Bhejein</button></div>';
