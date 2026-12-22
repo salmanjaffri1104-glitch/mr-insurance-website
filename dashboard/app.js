@@ -288,17 +288,19 @@
         } else {
           html += '<div class="sr-phone-row"><input type="text" placeholder="Jawab likhein…" data-wa-reply-text="' + esc(m.waId) + '">' +
             '<button class="btn btn-small btn-whatsapp" data-wa-reply="' + esc(m.waId) + '">Bhejein</button></div>';
-          if (m.assignedSrName) {
+          if (!isSr() && m.assignedSrName) {
             html += '<div class="sr-phone-row"><button class="btn btn-small" data-lead-release="' + esc(m.waId) + '">Assign hata dein</button></div>';
           }
           // Admin assign / reassign: any SR in the team (except Ali id 1 —
           // the admin already sees everything). Auto round-robin is the
           // default; this is the manual override.
-          var opts = state.srs.filter(function (s) { return s.id !== 1; }).map(function (s) {
-            return '<option value="' + s.id + '"' + (m.assignedSrId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
-          }).join('');
-          html += '<div class="sr-phone-row"><select data-lead-assign-sr="' + esc(m.waId) + '">' + opts + '</select>' +
-            '<button class="btn btn-small" data-lead-assign="' + esc(m.waId) + '">' + (m.assignedSrId ? 'SR badlein' : 'SR ko assign karein') + '</button></div>';
+          if (!isSr()) {
+            var opts = state.srs.filter(function (s) { return s.id !== 1; }).map(function (s) {
+              return '<option value="' + s.id + '"' + (m.assignedSrId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+            }).join('');
+            html += '<div class="sr-phone-row"><select data-lead-assign-sr="' + esc(m.waId) + '">' + opts + '</select>' +
+              '<button class="btn btn-small" data-lead-assign="' + esc(m.waId) + '">' + (m.assignedSrId ? 'SR badlein' : 'SR ko assign karein') + '</button></div>';
+          }
         }
       }
       return html + '</div>';
