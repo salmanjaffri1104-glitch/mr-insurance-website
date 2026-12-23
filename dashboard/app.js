@@ -216,12 +216,15 @@
   }
 
   function userBusyInInbox() {
+    // Jawab likhte / file lagaye / select karte waqt screen dobara na
+    // banayein — likha hua aur focus mehfooz rahe. Awaz phir bhi bajegi.
     var ae = document.activeElement;
-    if (ae && ae.dataset && ae.dataset.waReplyText) return true;
-    var typed = false;
-    document.querySelectorAll('[data-wa-reply-text]').forEach(function (inp) { if (inp.value.trim()) typed = true; });
-    if (typed) return true;
-    return !!document.querySelector('.inbox-check:checked');
+    if (ae && ae.id === 'wa-composer-text') return true;
+    if (state.inboxFile) return true;
+    var playing = document.querySelectorAll('video, audio');
+    for (var pi = 0; pi < playing.length; pi++) if (!playing[pi].paused) return true;
+    if (state.inboxSelectMode && document.querySelector('.inbox-check:checked')) return true;
+    return false;
   }
 
   async function pollInbox() {
@@ -295,6 +298,69 @@
     $('login-password').focus();
   }
 
+
+  // ---------- Web Push (dashboard band ho tab bhi notification) ----------
+  var VAPID_PUBLIC_KEY = 'BMDDDh9K7jKNy17ZRY6sMF_b67ZeI2DlaRaK5N7KOaZVb_F2Rk9RRPlqoGNg-kAOJrC1EIPBel74bObmzmB4KTQ';
+  var pushSetupDone = false;
+  function urlBase64ToUint8Array(base64String) {
+    var padding = '='.repeat((4 - base64String.length % 4) % 4);
+    var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function pushSupported() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+  function updatePushButton() {
+    var btn = $('push-btn');
+    if (!btn) return;
+    btn.hidden = !(pushSupported() && Notification.permission !== 'granted');
+  }
+  async function subscribePush() {
+    var reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      });
+    }
+    await api('/api/push-subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+    updatePushButton();
+    return true;
+  }
+  // Login ke baad: permission mili hui ho to khud subscribe; pehli dafa
+  // login par permission mangi jati hai; session resume par sirf button
+  // dikhta hai taake bina tap ke popup na aaye.
+  async function setupPush(askPermission) {
+    if (!pushSupported() || !getToken()) { updatePushButton(); return; }
+    try {
+      if (Notification.permission === 'default' && askPermission) {
+        await Notification.requestPermission();
+      }
+      if (Notification.permission === 'granted' && !pushSetupDone) {
+        pushSetupDone = true;
+        await subscribePush();
+      }
+    } catch (e) { pushSetupDone = false; }
+    updatePushButton();
+  }
+  async function removePush() {
+    try {
+      if (!pushSupported()) return;
+      var reg = await navigator.serviceWorker.getRegistration();
+      var sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) {
+        try { await api('/api/push-unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }); } catch (e) {}
+        await sub.unsubscribe();
+      }
+    } catch (e) {}
+    pushSetupDone = false;
+  }
+
   function showApp() {
     $('login-screen').hidden = true;
     // Inline hide: works even if the browser still holds an old styles.css
@@ -313,6 +379,7 @@
     try {
       await loadAll();
       showApp();
+      setupPush(false);
     } catch (e) {
       if (e.message !== 'unauthorized') toast(e.message);
     }
@@ -370,67 +437,388 @@
     renderInbox();
   }
 
+  // ---------- Inbox: WhatsApp-style chat (Ali, 23 Dec 2026) -----------------
+  // Contact list -> tap -> thread bubbles (aane wala left safed, jane wala
+  // right hara), neeche aik saaf send bar: attach + likhne ki jagah + send.
+  // Jawab/file API number se jata hai, SR ka apna number client ko nahi
+  // milta. Delete/Select "Select" button ke peeche hai taake chat saaf rahe.
+
+  function waClock(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(11, 16);
+    var h = d.getHours(), ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return h + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap;
+  }
+
+  function waDayKey(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso || '').slice(0, 10);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function waDayLabel(iso) {
+    var key = waDayKey(iso), today = todayLocal();
+    if (key === today) return 'Aaj';
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    var yKey = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+    if (key === yKey) return 'Kal';
+    return fmtDate(key);
+  }
+
+  function waListTime(iso) {
+    if (!iso) return '';
+    var label = waDayLabel(iso);
+    return label === 'Aaj' ? waClock(iso) : label;
+  }
+
+  function waInitials(name) {
+    var parts = String(name || '?').trim().split(/\s+/);
+    var s = (parts[0] || '?').charAt(0);
+    if (parts.length > 1) s += parts[parts.length - 1].charAt(0);
+    return s.toUpperCase();
+  }
+
+  var WA_AVATAR_COLORS = ['#008069', '#0b2a5b', '#7c4dff', '#c2185b', '#e65100', '#00695c', '#455a64', '#6a1b9a'];
+  function waAvatar(name, waId) {
+    var seed = String(waId || name || '');
+    var n = 0;
+    for (var i = 0; i < seed.length; i++) n += seed.charCodeAt(i);
+    return '<span class="wa-avatar" style="background:' + WA_AVATAR_COLORS[n % WA_AVATAR_COLORS.length] + '">' +
+      esc(waInitials(name)) + '</span>';
+  }
+
+  // Media message ki saaf pehchan: [image] jaisi placeholder ya file naam.
+  function waMediaLabel(m) {
+    var map = { image: '📷 Tasveer', document: '📄 Document', audio: '🎤 Voice message',
+      video: '🎥 Video', sticker: '🏷️ Sticker', location: '📍 Location', contacts: '👤 Contact' };
+    if (map[m.type]) return map[m.type];
+    var ph = /^\[(\w+)\]$/.exec(String(m.body || '').trim());
+    if (ph && map[ph[1]]) return map[ph[1]];
+    return '';
+  }
+
+  function waPreview(m) {
+    var text;
+    if (m.type === 'reaction' || m.type === 'location' || m.type === 'contacts') {
+      text = String(m.body || '').split('\n')[0];
+    } else {
+      var media = waMediaLabel(m);
+      text = media || String(m.body || '');
+      if (media && m.body && !/^\[\w+\]$/.test(String(m.body).trim())) {
+        var extra = String(m.body).replace(/\[(image|video|audio|document|sticker)\]/g, '').trim();
+        if (extra) text = media + ' — ' + extra.split('\n')[0];
+      }
+    }
+    text = text.replace(/\s+/g, ' ').trim();
+    if (text.length > 60) text = text.slice(0, 60) + '…';
+    return (m.direction === 'out' ? '✓✓ ' : '') + text;
+  }
+
+  // Incoming media (sticker/tasveer/video/voice/document) worker se login
+  // token ke saath aata hai, is liye seedha <img src> nahi lag sakta —
+  // fetch karke blob URL banate hain aur cache kar lete hain taake dobara
+  // render par media phir se load na ho.
+  var waMediaUrls = {};
+  var waMediaLoading = {};
+
+  function applyWaMedia(id, url) {
+    document.querySelectorAll('[data-wa-media="' + id + '"]').forEach(function (el) {
+      if (el.tagName === 'A') el.href = url; else el.src = url;
+    });
+    document.querySelectorAll('[data-wa-media-link="' + id + '"]').forEach(function (el) {
+      el.href = url;
+    });
+  }
+
+  function hydrateWaMedia() {
+    var ids = {};
+    document.querySelectorAll('[data-wa-media]').forEach(function (el) {
+      ids[el.getAttribute('data-wa-media')] = true;
+    });
+    Object.keys(ids).forEach(function (id) {
+      if (waMediaUrls[id]) { applyWaMedia(id, waMediaUrls[id]); return; }
+      if (waMediaLoading[id]) return;
+      waMediaLoading[id] = true;
+      var headers = {};
+      var token = getToken();
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      fetch(API_BASE + '/api/wa-media/' + encodeURIComponent(id), { headers: headers })
+        .then(function (res) {
+          if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
+          if (!res.ok) throw new Error('media ' + res.status);
+          return res.blob();
+        })
+        .then(function (blob) {
+          waMediaUrls[id] = URL.createObjectURL(blob);
+          applyWaMedia(id, waMediaUrls[id]);
+        })
+        .catch(function () {
+          document.querySelectorAll('[data-wa-media="' + id + '"]').forEach(function (el) {
+            var note = document.createElement('div');
+            note.className = 'wa-media-note';
+            note.textContent = 'Media load nahi hua.';
+            if (el.parentNode) el.parentNode.replaceChild(note, el);
+          });
+        })
+        .then(function () { delete waMediaLoading[id]; });
+    });
+  }
+
+  function waBubbleBody(m) {
+    var body = String(m.body || '');
+    var html = '';
+    if (m.type === 'auto') html += '<div class="wa-auto-tag">Auto jawab</div>';
+
+    if (m.type === 'reaction') {
+      var emoji = body.replace(/^Reaction:\s*/, '');
+      html += '<div class="wa-reaction">' + esc(emoji || 'Reaction') + '</div>';
+      return html;
+    }
+    if (m.type === 'location') {
+      html += '<div class="wa-text">' + esc(body).replace(/\n/g, '<br>') + '</div>';
+      var coords = /\((-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\)/.exec(body);
+      if (coords) {
+        html += '<a class="wa-map-link" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' +
+          encodeURIComponent(coords[1] + ',' + coords[2]) + '">Map par kholein</a>';
+      }
+      return html;
+    }
+    if (m.type === 'contacts') {
+      html += '<div class="wa-text">' + esc(body).replace(/\n/g, '<br>') + '</div>';
+      return html;
+    }
+
+    var media = waMediaLabel(m);
+    if (media) {
+      var cached = m.mediaId && waMediaUrls[m.mediaId] ? waMediaUrls[m.mediaId] : '';
+      if (m.mediaId && m.type === 'sticker') {
+        html += '<img class="wa-sticker" data-wa-media="' + m.mediaId + '" alt="Sticker"' +
+          (cached ? ' src="' + cached + '"' : '') + '>';
+      } else if (m.mediaId && m.type === 'image') {
+        html += '<a data-wa-media-link="' + m.mediaId + '" target="_blank" rel="noopener"' +
+          (cached ? ' href="' + cached + '"' : '') + '>' +
+          '<img class="wa-img" data-wa-media="' + m.mediaId + '" alt="Tasveer"' +
+          (cached ? ' src="' + cached + '"' : '') + '></a>';
+      } else if (m.mediaId && m.type === 'video') {
+        html += '<video class="wa-video" data-wa-media="' + m.mediaId + '" controls playsinline preload="metadata"' +
+          (cached ? ' src="' + cached + '"' : '') + '></video>';
+      } else if (m.mediaId && m.type === 'audio') {
+        html += '<div class="wa-media">🎤 Voice message</div>' +
+          '<audio class="wa-audio" data-wa-media="' + m.mediaId + '" controls preload="metadata"' +
+          (cached ? ' src="' + cached + '"' : '') + '></audio>';
+      } else if (m.mediaId && m.type === 'document') {
+        var fname = m.mediaName || body || 'Document';
+        html += '<a class="wa-doc" data-wa-media="' + m.mediaId + '" download="' + esc(fname) + '"' +
+          (cached ? ' href="' + cached + '"' : '') + '>📄 ' + esc(fname) +
+          '<span>Download karein</span></a>';
+      } else {
+        html += '<div class="wa-media">' + esc(media) + '</div>';
+        if (m.direction === 'in') {
+          html += '<div class="wa-media-note">Purana media hai — file us waqt save nahi hui thi.</div>';
+        }
+      }
+      var caption = body.replace(/\[(image|video|audio|document|sticker)\]/g, '').trim();
+      if (caption && !(m.type === 'document' && caption === (m.mediaName || ''))) {
+        html += '<div class="wa-text">' + esc(caption).replace(/\n/g, '<br>') + '</div>';
+      }
+    } else {
+      html += '<div class="wa-text">' + esc(body).replace(/\n/g, '<br>') + '</div>';
+    }
+    return html;
+  }
+
+  function threadMeta(msgs) {
+    // Assignment/client maloomat har message par wohi hoti hai — taaza wala lo.
+    return msgs.length ? msgs[msgs.length - 1] : {};
+  }
+
   function renderInbox() {
     var el = $('list-inbox');
-    if (!state.messages.length) {
+    if (!state.messages.length && !state.openThread) {
       el.innerHTML = '<p class="empty">Abhi koi message nahi aya.</p>';
       return;
     }
+    // Draft mehfooz rakhein taake poll par dobara render se likha na ure.
+    var ta = $('wa-composer-text');
+    if (ta) state.inboxDraft = ta.value;
+    var box = $('wa-messages');
+    var nearBottom = !box || (box.scrollHeight - box.scrollTop - box.clientHeight < 120);
+
     if (!state.openThread) {
       var threads = {}, order = [];
       state.messages.forEach(function (m) {
         if (!threads[m.waId]) { threads[m.waId] = []; order.push(m.waId); }
         threads[m.waId].push(m);
       });
-      el.innerHTML = order.map(function (waId) {
-        var list = threads[waId], last = list[0];
-        var who = (last.clientName || last.name || '') + (last.clientName || last.name ? ' \u2022 ' : '') + waId;
-        var when = last.createdAt ? last.createdAt.replace('T', ' ').slice(0, 16) : '';
-        return '<div class="history-item" data-thread="' + esc(waId) + '" style="cursor:pointer"><div><b>' + esc(who) + '</b><br>' + esc(last.body) + '</div><time>' + esc(when) + ' \u2022 ' + list.length + ' messages</time></div>';
-      }).join('');
+      el.innerHTML = '<div class="wa-list">' + order.map(function (waId) {
+        var list = threads[waId], last = list[0]; // messages taaza pehle aate hain
+        var name = last.clientName || last.name || waId;
+        var sub = '';
+        if (!isSr()) {
+          if (last.assignedSrName) sub = 'Lead → ' + last.assignedSrName;
+          else if (last.srName) sub = 'SR: ' + last.srName;
+          else sub = 'Naya number';
+          if (last.interested) sub += ' • Interested';
+        }
+        return '<div class="wa-contact" data-thread="' + esc(waId) + '">' + waAvatar(name, waId) +
+          '<div class="wa-contact-main"><div class="wa-contact-top"><b>' + esc(name) + '</b>' +
+          '<time>' + esc(waListTime(last.createdAt)) + '</time></div>' +
+          '<div class="wa-contact-preview">' + esc(waPreview(last)) + '</div>' +
+          (sub ? '<div class="wa-contact-sub">' + esc(sub) + '</div>' : '') +
+          '</div></div>';
+      }).join('') + '</div>';
       return;
     }
+
     var msgs = state.messages.filter(function (m) { return m.waId === state.openThread; }).slice().reverse();
-    el.innerHTML = '<div class="sr-phone-row"><button class="btn btn-small" id="inbox-back">\u2190 Wapas</button><label><input type="checkbox" id="inbox-select-all"> Select All</label><button class="btn btn-small" id="inbox-delete-selected">Delete Selected</button></div>' + msgs.map(function (m) {
-      var when = m.createdAt ? m.createdAt.replace('T', ' ').slice(0, 16) : '';
-      var who = (m.clientName ? esc(m.clientName) + ' • ' : (m.name ? esc(m.name) + ' • ' : '')) + esc(m.waId || '');
-      var label = m.direction === 'out' ? 'Jawab' : 'Message';
-      var tag = label;
-      if (!isSr()) {
-        // Admin sees who owns each thread: a round-robin lead assignment
-        // ("Lead → SR"), a sheet client ("SR: …"), or a new number.
-        // Interested leads (replied after the auto-reply) are flagged.
-        if (m.interested) tag += ' • Interested';
-        if (m.assignedSrName) {
-          tag += ' • Lead → ' + esc(m.assignedSrName);
-          if (m.srName && m.srName !== m.assignedSrName) tag += ' • SR: ' + esc(m.srName);
-        } else if (m.srName) tag += ' • SR: ' + esc(m.srName);
-        else tag += ' • Naya number';
+    var meta = threadMeta(msgs);
+    var name = meta.clientName || meta.name || state.openThread;
+    var selectMode = !!state.inboxSelectMode;
+
+    var html = '<div class="wa-chat">';
+    // Header: wapas, naam/number, select toggle
+    html += '<div class="wa-chat-head">' +
+      '<button class="wa-back" id="inbox-back" type="button" aria-label="Wapas">←</button>' +
+      waAvatar(name, state.openThread) +
+      '<div class="wa-chat-title"><b>' + esc(name) + '</b><span>' + esc(state.openThread) + '</span></div>' +
+      '<button class="btn btn-small wa-head-btn" id="inbox-select-toggle" type="button">' +
+      (selectMode ? 'Cancel' : 'Select') + '</button></div>';
+
+    // Admin-only assign controls (SR ko kabhi nahi dikhte)
+    if (!isSr()) {
+      var tag = '';
+      if (meta.assignedSrName) {
+        tag = 'Lead → ' + meta.assignedSrName;
+        if (meta.srName && meta.srName !== meta.assignedSrName) tag += ' • SR: ' + meta.srName;
+      } else if (meta.srName) tag = 'SR: ' + meta.srName;
+      else tag = 'Naya number';
+      if (meta.interested) tag += ' • Interested';
+      var opts = state.srs.filter(function (s) { return s.id !== 1; }).map(function (s) {
+        return '<option value="' + s.id + '"' + (meta.assignedSrId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+      }).join('');
+      html += '<div class="wa-admin-row"><span class="tag">' + esc(tag) + '</span>' +
+        '<span class="sr-phone-row wa-assign-row"><select data-lead-assign-sr="' + esc(state.openThread) + '">' + opts + '</select>' +
+        '<button class="btn btn-small" data-lead-assign="' + esc(state.openThread) + '">' +
+        (meta.assignedSrId ? 'SR badlein' : 'SR ko assign karein') + '</button>' +
+        (meta.assignedSrName
+          ? '<button class="btn btn-small" data-lead-release="' + esc(state.openThread) + '">Assign hata dein</button>' : '') +
+        '</span></div>';
+    }
+
+    if (selectMode) {
+      html += '<div class="wa-select-bar"><label><input type="checkbox" id="inbox-select-all"> Select All</label>' +
+        '<button class="btn btn-small btn-danger" id="inbox-delete-selected" type="button">Delete Selected</button></div>';
+    }
+
+    // Bubbles
+    html += '<div class="wa-messages" id="wa-messages">';
+    if (!msgs.length) html += '<p class="empty">Is chat mein abhi koi message nahi hai.</p>';
+    var lastDay = '';
+    msgs.forEach(function (m) {
+      var day = waDayKey(m.createdAt);
+      if (day !== lastDay) {
+        lastDay = day;
+        html += '<div class="wa-day"><span>' + esc(waDayLabel(m.createdAt)) + '</span></div>';
       }
-      var html = '<div class="history-item"><input type="checkbox" class="inbox-check" value="' + m.id + '"><button class="btn btn-small" data-inbox-delete="' + m.id + '">Delete</button><span class="tag">' + tag + '</span><div><b>' + who + '</b><br>' +
-        esc(m.body) + '</div><time>' + esc(when) + '</time>';
-      if (m.direction === 'in') {
-        if (false) {
-        } else {
-          html += '<div class="sr-phone-row"><input type="text" placeholder="Jawab likhein…" data-wa-reply-text="' + esc(m.waId) + '">' +
-            '<button class="btn btn-small btn-whatsapp" data-wa-reply="' + esc(m.waId) + '">Bhejein</button></div>';
-          if (!isSr() && m.assignedSrName) {
-            html += '<div class="sr-phone-row"><button class="btn btn-small" data-lead-release="' + esc(m.waId) + '">Assign hata dein</button></div>';
-          }
-          // Admin assign / reassign: any SR in the team (except Ali id 1 —
-          // the admin already sees everything). Auto round-robin is the
-          // default; this is the manual override.
-          if (!isSr()) {
-            var opts = state.srs.filter(function (s) { return s.id !== 1; }).map(function (s) {
-              return '<option value="' + s.id + '"' + (m.assignedSrId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
-            }).join('');
-            html += '<div class="sr-phone-row"><select data-lead-assign-sr="' + esc(m.waId) + '">' + opts + '</select>' +
-              '<button class="btn btn-small" data-lead-assign="' + esc(m.waId) + '">' + (m.assignedSrId ? 'SR badlein' : 'SR ko assign karein') + '</button></div>';
-          }
-        }
+      var out = m.direction === 'out';
+      html += '<div class="wa-row ' + (out ? 'out' : 'in') + '">' +
+        (selectMode ? '<input type="checkbox" class="inbox-check wa-check" value="' + m.id + '">' : '') +
+        '<div class="wa-bubble ' + (out ? 'out' : 'in') + '">' + waBubbleBody(m) +
+        '<span class="wa-time">' + esc(waClock(m.createdAt)) +
+        (out ? ' <span class="wa-ticks">✓✓</span>' : '') + '</span></div>' +
+        (selectMode ? '<button class="btn btn-small wa-del-one" data-inbox-delete="' + m.id + '" type="button">Delete</button>' : '') +
+        '</div>';
+    });
+    html += '</div>';
+
+    // Composer: attach + likhein + send (WhatsApp jaisa)
+    var file = state.inboxFile;
+    html += '<div class="wa-composer">' +
+      '<div id="wa-file-chip" class="wa-file-chip"' + (file ? '' : ' hidden') + '>' +
+      (file ? '📎 ' + esc(file.name) + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)' +
+        ' <button id="wa-file-remove" type="button" aria-label="File hatayein">✕</button>' : '') + '</div>' +
+      '<div class="wa-composer-row">' +
+      '<button id="wa-attach-btn" class="wa-attach" type="button" aria-label="File lagayein" title="Tasveer ya PDF lagayein">📎</button>' +
+      '<input type="file" id="wa-file-input" accept="image/jpeg,image/png,application/pdf" hidden>' +
+      '<textarea id="wa-composer-text" rows="1" placeholder="Message likhein…">' + esc(state.inboxDraft || '') + '</textarea>' +
+      '<button id="wa-send-btn" class="wa-send" type="button" aria-label="Bhejein" title="Bhejein">➤</button>' +
+      '</div>' +
+      '<div class="wa-composer-hint">Jawab API number se jayega — aap ka apna number client ko nahi milega. Tasveer (JPG/PNG, 5 MB tak) ya PDF (10 MB tak) laga sakte hain.</div>' +
+      '</div></div>';
+
+    el.innerHTML = html;
+    var newBox = $('wa-messages');
+    if (newBox && (state.inboxScrollBottom || nearBottom)) {
+      newBox.scrollTop = newBox.scrollHeight;
+    }
+    state.inboxScrollBottom = false;
+    autoGrowComposer();
+    hydrateWaMedia();
+  }
+
+  function autoGrowComposer() {
+    var ta = $('wa-composer-text');
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+  }
+
+  function validateAttach(file) {
+    if (!file) return '';
+    var isImg = file.type === 'image/jpeg' || file.type === 'image/png';
+    var isPdf = file.type === 'application/pdf';
+    if (!isImg && !isPdf) return 'Sirf JPG/PNG tasveer ya PDF bhej sakte hain.';
+    if (isImg && file.size > 5 * 1024 * 1024) return 'Tasveer 5 MB se bari hai. Choti tasveer bhejein.';
+    if (isPdf && file.size > 10 * 1024 * 1024) return 'PDF 10 MB se bari hai. Choti file bhejein.';
+    return '';
+  }
+
+  async function apiForm(path, formData) {
+    var headers = {};
+    var token = getToken();
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    var res = await fetch(API_BASE + path, { method: 'POST', headers: headers, body: formData });
+    if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
+    return data;
+  }
+
+  async function sendWaComposer() {
+    var to = state.openThread;
+    if (!to) return;
+    var ta = $('wa-composer-text');
+    var text = ta ? ta.value.trim() : '';
+    var file = state.inboxFile || null;
+    if (!text && !file) { toast('Pehle message likhein ya file lagayein.'); return; }
+    var err = validateAttach(file);
+    if (err) { toast(err); return; }
+    var btn = $('wa-send-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '…'; }
+    try {
+      if (file) {
+        var fd = new FormData();
+        fd.append('to', to);
+        fd.append('caption', text);
+        fd.append('file', file, file.name);
+        await apiForm('/api/wa-reply-media', fd);
+        toast('File bhej di.');
+      } else {
+        await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
+        toast('Jawab bhej diya.');
       }
-      return html + '</div>';
-    }).join('');
+      state.inboxDraft = '';
+      state.inboxFile = null;
+      state.inboxScrollBottom = true;
+      await loadInbox();
+      var nt = $('wa-composer-text');
+      if (nt) nt.focus();
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast(e.message);
+      if (btn) { btn.disabled = false; btn.textContent = '➤'; }
+    }
   }
 
   function fillSrSelects() {
@@ -648,6 +1036,18 @@
     // SRs have no SR Team tab — never let them open it.
     if (name === 'team' && isSr()) name = 'aaj';
     state.tab = name;
+    var pushBtn = $('push-btn');
+    if (pushBtn) pushBtn.addEventListener('click', async function () {
+      try {
+        if (!pushSupported()) { toast('Is browser mein notification nahi chalti. Dashboard ko Home Screen par add karke kholein.'); return; }
+        var perm = await Notification.requestPermission();
+        if (perm !== 'granted') { toast('Notification Allow karein, warna dashboard band honay par bell nahi bajegi.'); updatePushButton(); return; }
+        pushSetupDone = true;
+        await subscribePush();
+        toast('Notification ON ho gaya — dashboard band ho tab bhi bell bajegi.');
+      } catch (e) { toast('Notification ON nahi hua: ' + e.message); }
+    });
+
     document.querySelectorAll('.tab').forEach(function (t) {
       t.classList.toggle('active', t.dataset.tab === name);
     });
@@ -794,6 +1194,19 @@
     // Mobile browser ki shart: awaz se pehle user ka aik tap chahiye.
     document.addEventListener('pointerdown', unlockSound);
     document.addEventListener('keydown', unlockSound);
+    // Composer: Enter = bhejein, Shift+Enter = nayi line (WhatsApp jaisa).
+    document.addEventListener('keydown', function (ev) {
+      if (ev.target && ev.target.id === 'wa-composer-text' && ev.key === 'Enter' && !ev.shiftKey) {
+        ev.preventDefault();
+        sendWaComposer();
+      }
+    });
+    document.addEventListener('input', function (ev) {
+      if (ev.target && ev.target.id === 'wa-composer-text') {
+        state.inboxDraft = ev.target.value;
+        autoGrowComposer();
+      }
+    });
     // Aankh wala button — password box ke ANDAR, koi text nahi.
     // Login screen khulte hi password phir chhupa diya jata hai.
     $('toggle-password').addEventListener('click', function () {
@@ -818,6 +1231,7 @@
         err.hidden = true;
         await loadAll();
         showApp();
+        setupPush(true);
       } catch (e) {
         err.textContent = e.message === 'unauthorized' ? 'Wrong password.' : e.message;
         err.hidden = false;
@@ -825,6 +1239,7 @@
     });
 
     $('logout-btn').addEventListener('click', async function () {
+      await removePush();
       try { await api('/api/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
       showLogin();
       toast('Logout ho gaya.');
@@ -856,6 +1271,22 @@
       }
       var bulk = ev.target.closest('[data-sr-alert-all]');
       if (bulk) { doSrBulkAlert(parseInt(bulk.dataset.srAlertAll, 10)); return; }
+      if (ev.target.closest('#wa-send-btn')) { sendWaComposer(); return; }
+      if (ev.target.closest('#wa-attach-btn')) {
+        var fi = $('wa-file-input');
+        if (fi) fi.click();
+        return;
+      }
+      if (ev.target.closest('#wa-file-remove')) {
+        state.inboxFile = null;
+        renderInbox();
+        return;
+      }
+      if (ev.target.closest('#inbox-select-toggle')) {
+        state.inboxSelectMode = !state.inboxSelectMode;
+        renderInbox();
+        return;
+      }
       var waReply = ev.target.closest('[data-wa-reply]');
       if (waReply) {
         var to = waReply.dataset.waReply;
@@ -884,6 +1315,7 @@
         try {
           await api('/api/wa-messages/delete', { method: 'POST', body: { ids: ids } });
           toast('Delete ho gaya.');
+          state.inboxSelectMode = false;
           await loadInbox();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
@@ -906,8 +1338,23 @@
       var yb = ev.target.closest('[data-year]');
       if (yb) { state.yearFilter = yb.dataset.year; document.querySelector('[data-tab="clients"]') && document.querySelector('[data-tab="clients"]').click(); renderClients(); return; }
       var thread = ev.target.closest('[data-thread]');
-      if (thread) { state.openThread = thread.dataset.thread; renderInbox(); return; }
-      if (ev.target.id === 'inbox-back') { state.openThread = null; renderInbox(); return; }
+      if (thread) {
+        state.openThread = thread.dataset.thread;
+        state.inboxSelectMode = false;
+        state.inboxDraft = '';
+        state.inboxFile = null;
+        state.inboxScrollBottom = true;
+        renderInbox();
+        return;
+      }
+      if (ev.target.id === 'inbox-back') {
+        state.openThread = null;
+        state.inboxSelectMode = false;
+        state.inboxDraft = '';
+        state.inboxFile = null;
+        renderInbox();
+        return;
+      }
       var release = ev.target.closest('[data-lead-release]');
       if (release) {
         var waId = release.dataset.leadRelease;
@@ -962,6 +1409,18 @@
     // Auto-lead toggle (SR Team tab): admin chooses which SRs get
     // auto-assigned interested leads. Change fires for checkboxes.
     document.addEventListener('change', async function (ev) {
+      if (ev.target.id === 'wa-file-input') {
+        var f = ev.target.files && ev.target.files[0];
+        ev.target.value = '';
+        if (!f) return;
+        var ferr = validateAttach(f);
+        if (ferr) { toast(ferr); return; }
+        state.inboxFile = f;
+        renderInbox();
+        var ct = $('wa-composer-text');
+        if (ct) ct.focus();
+        return;
+      }
       var t = ev.target.closest ? ev.target.closest('[data-lead-auto]') : null;
       if (!t) return;
       var srId = parseInt(t.dataset.leadAuto, 10);
@@ -987,6 +1446,7 @@
     module.exports = { normalizeWaNumber: normalizeWaNumber, waLink: waLink, fmtRs: fmtRs,
       fmtDate: fmtDate, daysBetween: daysBetween, bucketFor: bucketFor, freqLabel: freqLabel,
       reminderMessage: reminderMessage, srAlertMessage: srAlertMessage, srBulkAlertMessage: srBulkAlertMessage,
-      checkNewIncoming: checkNewIncoming, resetInboxSoundState: resetInboxSoundState };
+      checkNewIncoming: checkNewIncoming, resetInboxSoundState: resetInboxSoundState,
+      waMediaLabel: waMediaLabel, waPreview: waPreview, waBubbleBody: waBubbleBody };
   }
 })();

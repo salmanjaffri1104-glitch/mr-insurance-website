@@ -9,7 +9,65 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="logo.png?v=2" type="image/png">
 <link rel="stylesheet" href="styles.css?v=4">
-<style>.password-field{position:relative}.password-field input{width:100%;padding-right:44px;box-sizing:border-box}.password-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;width:36px;height:36px;padding:6px}.password-eye svg{width:22px;height:22px}</style></head>
+<style>.password-field{position:relative}.password-field input{width:100%;padding-right:44px;box-sizing:border-box}.password-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;width:36px;height:36px;padding:6px}.password-eye svg{width:22px;height:22px}
+/* ---- Inbox WhatsApp-style chat (v30) ---- */
+.wa-list{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.wa-contact{display:flex;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;border-bottom:1px solid #e9edef}
+.wa-contact:hover{background:#f5f6f6}
+.wa-avatar{flex:0 0 auto;width:46px;height:46px;border-radius:50%;color:#fff;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center}
+.wa-contact-main{flex:1;min-width:0}
+.wa-contact-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.wa-contact-top b{font-size:16px;color:#111b21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-contact-top time{font-size:12px;color:#667781;flex:0 0 auto}
+.wa-contact-preview{font-size:14px;color:#667781;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.wa-contact-sub{font-size:12px;color:#008069;margin-top:2px}
+.wa-chat{border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.15);display:flex;flex-direction:column}
+.wa-chat-head{background:#008069;color:#fff;display:flex;align-items:center;gap:10px;padding:8px 12px}
+.wa-chat-head .wa-avatar{width:40px;height:40px;font-size:15px;background:rgba(255,255,255,.25)!important}
+.wa-back{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:4px 6px;line-height:1}
+.wa-chat-title{flex:1;min-width:0;display:flex;flex-direction:column}
+.wa-chat-title b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-chat-title span{font-size:12px;opacity:.85}
+.wa-head-btn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4)}
+.wa-admin-row{background:#e7f6f0;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wa-assign-row{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+.wa-select-bar{background:#fff3cd;padding:8px 12px;display:flex;gap:14px;align-items:center}
+.wa-messages{background:#ece5dd;background-image:radial-gradient(rgba(0,0,0,.045) 1px,transparent 1px);background-size:18px 18px;padding:14px 10px;overflow-y:auto;height:min(58dvh,560px);min-height:300px}
+.wa-day{text-align:center;margin:10px 0}
+.wa-day span{background:#fff;color:#54656f;font-size:12px;padding:4px 12px;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.12)}
+.wa-row{display:flex;align-items:flex-end;gap:6px;margin:3px 0}
+.wa-row.in{justify-content:flex-start}
+.wa-row.out{justify-content:flex-end}
+.wa-bubble{max-width:min(78%,560px);padding:7px 9px 5px;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.13);font-size:15px;line-height:1.42;color:#111b21;word-break:break-word}
+.wa-bubble.in{background:#fff;border-top-left-radius:0}
+.wa-bubble.out{background:#d9fdd3;border-top-right-radius:0}
+.wa-text{white-space:normal}
+".wa-media{font-weight:600;margin-bottom:2px}
+.wa-img{display:block;max-width:100%;max-height:320px;border-radius:6px;cursor:pointer}
+.wa-sticker{display:block;width:160px;height:160px;max-width:100%;object-fit:contain}
+.wa-video{display:block;max-width:100%;max-height:320px;border-radius:6px;background:#000}
+.wa-audio{display:block;width:260px;max-width:100%;margin-top:4px}
+.wa-doc{display:flex;flex-direction:column;gap:2px;color:#027eb5;text-decoration:none;font-weight:600;word-break:break-all}
+.wa-doc span{font-size:12px;font-weight:400;color:#667781}
+.wa-reaction{font-size:28px;line-height:1.2}
+.wa-map-link{display:inline-block;margin-top:4px;color:#027eb5;font-weight:600;text-decoration:none}
+.wa-media-note{font-size:12px;color:#667781;margin-top:2px}
+.wa-auto-tag{font-size:11px;color:#008069;font-weight:700;margin-bottom:2px}
+.wa-time{display:block;text-align:right;font-size:11px;color:#667781;margin-top:2px}
+.wa-ticks{color:#53bdeb;font-weight:700}
+.wa-check{width:18px;height:18px;flex:0 0 auto}
+.wa-del-one{flex:0 0 auto}
+.wa-composer{background:#f0f2f5;padding:8px 10px 6px}
+.wa-composer-row{display:flex;gap:8px;align-items:flex-end}
+.wa-attach{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:none;background:#fff;font-size:20px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.wa-composer textarea{flex:1;border:none;border-radius:22px;padding:12px 16px;font-size:15px;font-family:inherit;resize:none;max-height:120px;box-shadow:0 1px 2px rgba(0,0,0,.12);outline:none;box-sizing:border-box}
+.wa-send{flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:none;background:#00a884;color:#fff;font-size:19px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.wa-send:disabled{opacity:.55;cursor:wait}
+.wa-file-chip{background:#fff;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:14px;display:flex;justify-content:space-between;gap:8px;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.12);word-break:break-all}
+.wa-file-chip button{background:none;border:none;font-size:16px;cursor:pointer;color:#c62828;flex:0 0 auto}
+.wa-composer-hint{font-size:12px;color:#667781;margin-top:6px;text-align:center}
+@media (max-width:640px){.wa-bubble{max-width:86%}.wa-messages{height:min(62dvh,560px)}}
+</style></head>
 <body>
 
 <!-- ============ LOGIN GATE ============ -->
@@ -45,6 +103,7 @@
       <p id="header-date" class="header-date"></p>
       <p id="header-role" class="header-role"></p>
     </div>
+    <button id="push-btn" class="btn btn-ghost" type="button" hidden>Notification ON karein</button>
     <button id="logout-btn" class="btn btn-ghost" type="button">Logout</button>
   </header>
 
@@ -93,7 +152,7 @@
       <div id="list-history" class="history-list"></div>
     </section>
 
-    <!-- ---- INBOX TAB (0309 API messages) ---- -->
+    <!-- ---- INBOX TAB (API messages) ---- -->
     <section id="tab-inbox" class="tab-panel" hidden>
       <p class="muted">Mr Insurance API — Facebook par aane wale WhatsApp messages. Jawab yahin se bhej sakte hain.</p>
       <div id="list-inbox" class="history-list"></div>
@@ -136,6 +195,6 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=14"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=30b"></script>
 </body>
 </html>
