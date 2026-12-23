@@ -221,6 +221,11 @@
     var ae = document.activeElement;
     if (ae && ae.id === 'wa-composer-text') return true;
     if (state.inboxFile) return true;
+    var attachMenu = $('wa-attach-menu');
+    if (attachMenu && !attachMenu.hidden) return true;
+    var msgMenu = $('wa-msg-menu');
+    if (msgMenu && !msgMenu.hidden) return true;
+    if (typeof waRecorder !== 'undefined' && waRecorder) return true;
     var playing = document.querySelectorAll('video, audio');
     for (var pi = 0; pi < playing.length; pi++) if (!playing[pi].paused) return true;
     if (state.inboxSelectMode && document.querySelector('.inbox-check:checked')) return true;
@@ -489,6 +494,21 @@
       esc(waInitials(name)) + '</span>';
   }
 
+  // Saaf SVG icons (Ali, 23 Dec 2026: pin kala/betuka lag raha tha —
+  // WhatsApp Web jaisay professional stroke icons, emoji/glyph nahi).
+  var WA_ICON = {
+    clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+    send: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.2 12.9c.8-.34.8-1.46 0-1.8L3.4 3.6c-.66-.28-1.4.2-1.4.92L2.01 9.1c0 .5.37.94.87 1L17 12 2.88 13.9c-.5.06-.87.5-.87 1L2 19.48c0 .72.74 1.2 1.4.92Z"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'
+  };
+
   // Media message ki saaf pehchan: [image] jaisi placeholder ya file naam.
   function waMediaLabel(m) {
     var map = { image: '📷 Tasveer', document: '📄 Document', audio: '🎤 Voice message',
@@ -499,9 +519,25 @@
     return '';
   }
 
+  // Chat ki tartib hamesha message id (database mein daakhil honay ki
+  // tartib) se rakhein — purana oopar, naya neeche, WhatsApp jaisa.
+  // Server se aane wali list ki tartib par bharosa na karein; aik hi
+  // second mein aaye messages bhi id se sahi tartib mein rehte hain
+  // (Ali, 23 Dec 2026: pehle wala baad mein aa raha tha).
+  function waSortAsc(msgs) {
+    return (msgs || []).slice().sort(function (a, b) {
+      var d = Number(a.id || 0) - Number(b.id || 0);
+      if (d) return d;
+      return String(a.createdAt || '') < String(b.createdAt || '') ? -1 : 1;
+    });
+  }
+
   function waPreview(m) {
     var text;
-    if (m.type === 'reaction' || m.type === 'location' || m.type === 'contacts') {
+    if (m.type === 'location') {
+      var locName = String(m.body || '').split('\n')[0].replace(/^📍\s*Location:?\s*/i, '').trim();
+      text = '📍 ' + (locName || 'Location');
+    } else if (m.type === 'reaction' || m.type === 'contacts') {
       text = String(m.body || '').split('\n')[0];
     } else {
       var media = waMediaLabel(m);
@@ -566,6 +602,66 @@
     });
   }
 
+  // Location professional card (Ali, 23 Dec 2026: location par tasveer/
+  // map preview bhi aaye, pura WhatsApp jaisa). Upar map jaisi tasveer
+  // (sadkon wala design + pin), neeche naam/pata aur "Maps par kholein".
+  // Tap karne se Google Maps khulta hai. Asal map tasveer ke liye API
+  // key chahiye hoti hai, is liye saaf design wala preview hai — link
+  // asal Maps ka hi hai.
+  var WA_MAP_SVG = '<svg viewBox="0 0 280 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+    '<rect width="280" height="110" fill="#e9f2e4"/>' +
+    '<path d="M0 78 C60 70 90 88 150 80 C210 72 240 84 280 76 L280 110 L0 110 Z" fill="#d7ead0"/>' +
+    '<path d="M196 0 C206 30 196 58 214 110 L280 110 L280 0 Z" fill="#cfe4f5"/>' +
+    '<g stroke="#ffffff" stroke-width="9" fill="none" stroke-linecap="round">' +
+    '<path d="M-6 34 C70 26 150 44 286 30"/><path d="M40 -6 C52 34 44 74 62 116"/>' +
+    '<path d="M118 -6 C112 36 128 72 118 116"/><path d="M-6 84 C80 76 190 92 286 80"/></g>' +
+    '<g stroke="#f6c453" stroke-width="5" fill="none" stroke-linecap="round">' +
+    '<path d="M-6 58 C90 50 180 64 286 54"/></g>' +
+    '<g stroke="#d5dccf" stroke-width="3" fill="none">' +
+    '<path d="M82 -6 C88 40 80 78 92 116"/><path d="M158 -6 C152 34 164 76 156 116"/>' +
+    '<path d="M-6 12 C90 6 200 18 286 10"/></g></svg>';
+
+  function waLocationCard(m) {
+    var lines = String(m.body || '').split('\n').map(function (s) { return s.trim(); })
+      .filter(function (s) { return s; });
+    var name = '', addr = [], url = '', coords = null;
+    lines.forEach(function (line) {
+      var urlMatch = /(https?:\/\/[^\s]+)/.exec(line);
+      if (urlMatch) {
+        if (!url) url = urlMatch[1];
+        line = line.replace(urlMatch[1], '').replace(/[:\-–]\s*$/, '').trim();
+        if (!line) return;
+      }
+      var cm = /\((-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\)/.exec(line);
+      if (cm) {
+        coords = cm;
+        line = line.replace(cm[0], '').trim();
+        if (!line) return;
+      }
+      var nm = /^📍?\s*Location:?\s*(.*)$/i.exec(line);
+      if (nm && !name) { name = nm[1].trim(); return; }
+      if (/^Assalam-o-Alaikum/i.test(line) || /^Rabta:/i.test(line)) return;
+      addr.push(line);
+    });
+    if (!name && /Saudabad/i.test(url)) name = 'State Life Saudabad Malir Area Office';
+    if (!name) name = m.direction === 'out' ? 'Office Location' : 'Location';
+    var sub = addr.join(', ');
+    if (!sub && /Saudabad/i.test(url)) sub = 'Karachi';
+    if (!sub && coords) sub = coords[1] + ', ' + coords[2];
+    if (!url) {
+      url = coords
+        ? 'https://www.google.com/maps?q=' + encodeURIComponent(coords[1] + ',' + coords[2])
+        : 'https://www.google.com/maps/search/?api=1&query=' +
+          encodeURIComponent([name].concat(addr).join(' '));
+    }
+    return '<a class="wa-loc-card" target="_blank" rel="noopener" href="' + esc(url) + '">' +
+      '<span class="wa-loc-map">' + WA_MAP_SVG +
+      '<span class="wa-loc-pin">' + WA_ICON.pin + '</span></span>' +
+      '<span class="wa-loc-info"><b>' + esc(name) + '</b>' +
+      (sub ? '<span class="wa-loc-addr">' + esc(sub) + '</span>' : '') +
+      '<span class="wa-loc-open">Maps par kholein</span></span></a>';
+  }
+
   function waBubbleBody(m) {
     var body = String(m.body || '');
     var html = '';
@@ -577,12 +673,13 @@
       return html;
     }
     if (m.type === 'location') {
-      html += '<div class="wa-text">' + esc(body).replace(/\n/g, '<br>') + '</div>';
-      var coords = /\((-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\)/.exec(body);
-      if (coords) {
-        html += '<a class="wa-map-link" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' +
-          encodeURIComponent(coords[1] + ',' + coords[2]) + '">Map par kholein</a>';
-      }
+      html += waLocationCard(m);
+      return html;
+    }
+    // Purana haath se bheja gaya sada Maps link bhi card ban jaye —
+    // lekin lamba auto-jawab (jis mein link bhi ho) waisa hi rahe.
+    if (/google\.com\/maps/.test(body) && body.split('\n').length <= 4 && body.length <= 300) {
+      html += waLocationCard(m);
       return html;
     }
     if (m.type === 'contacts') {
@@ -629,6 +726,52 @@
     return html;
   }
 
+  // Aik (ya chune hue) message delete karein. Saaf baat: WhatsApp API
+  // se bheja gaya message client ke WhatsApp se wapas nahi liya ja
+  // sakta — delete sirf dashboard chat se hota hai, client ke paas
+  // message reh jata hai. Confirm mein yehi likha aata hai taake
+  // ghalat fehmi na ho (Ali, 23 Dec 2026).
+  async function deleteWaMessages(ids) {
+    if (!ids.length) { toast('Pehle message select karein.'); return false; }
+    var sawal = ids.length === 1
+      ? 'Ye message delete kar dein?\n\nNote: ye sirf dashboard chat se mitega. Client ke WhatsApp par message reh jayega, wahan se nahi mitega.'
+      : ids.length + ' message delete kar dein?\n\nNote: ye sirf dashboard chat se mitenge. Client ke WhatsApp par message reh jayenge, wahan se nahi mitenge.';
+    if (!confirm(sawal)) return false;
+    var res = await api('/api/wa-messages/delete', { method: 'POST', body: { ids: ids } });
+    if (!res || !res.deleted) {
+      toast('Ye message delete nahi ho saka.');
+      await loadInbox();
+      return false;
+    }
+    var gone = {};
+    ids.forEach(function (id) { gone[id] = true; });
+    state.messages = state.messages.filter(function (m) { return !gone[m.id]; });
+    toast('Dashboard chat se delete ho gaya.');
+    renderInbox();
+    return true;
+  }
+
+  // Bubble ka menu (Delete) bubble ke paas kholein.
+  function openWaMsgMenu(id, anchorEl) {
+    var menu = $('wa-msg-menu');
+    if (!menu) return;
+    state.inboxMsgMenuId = id;
+    menu.hidden = false;
+    var r = anchorEl ? anchorEl.getBoundingClientRect() : { right: 16, bottom: 16, left: 16 };
+    var w = menu.offsetWidth || 180, h = menu.offsetHeight || 52;
+    var x = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+    var y = r.bottom + 4;
+    if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 4);
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+  }
+
+  function closeWaMsgMenu() {
+    var menu = $('wa-msg-menu');
+    if (menu) menu.hidden = true;
+    state.inboxMsgMenuId = null;
+  }
+
   function threadMeta(msgs) {
     // Assignment/client maloomat har message par wohi hoti hai — taaza wala lo.
     return msgs.length ? msgs[msgs.length - 1] : {};
@@ -647,13 +790,19 @@
     var nearBottom = !box || (box.scrollHeight - box.scrollTop - box.clientHeight < 120);
 
     if (!state.openThread) {
-      var threads = {}, order = [];
+      var threads = {};
       state.messages.forEach(function (m) {
-        if (!threads[m.waId]) { threads[m.waId] = []; order.push(m.waId); }
+        if (!threads[m.waId]) threads[m.waId] = [];
         threads[m.waId].push(m);
       });
-      el.innerHTML = '<div class="wa-list">' + order.map(function (waId) {
-        var list = threads[waId], last = list[0]; // messages taaza pehle aate hain
+      // Har chat ka aakhri message = sab se bara id; list mein wo chat
+      // oopar jis ka aakhri message sab se naya hai (WhatsApp jaisa).
+      var order = Object.keys(threads).map(function (waId) {
+        var sorted = waSortAsc(threads[waId]);
+        return { waId: waId, last: sorted[sorted.length - 1] };
+      }).sort(function (a, b) { return Number(b.last.id || 0) - Number(a.last.id || 0); });
+      el.innerHTML = '<div class="wa-list">' + order.map(function (t) {
+        var waId = t.waId, last = t.last;
         var name = last.clientName || last.name || waId;
         var sub = '';
         if (!isSr()) {
@@ -672,7 +821,7 @@
       return;
     }
 
-    var msgs = state.messages.filter(function (m) { return m.waId === state.openThread; }).slice().reverse();
+    var msgs = waSortAsc(state.messages.filter(function (m) { return m.waId === state.openThread; }));
     var meta = threadMeta(msgs);
     var name = meta.clientName || meta.name || state.openThread;
     var selectMode = !!state.inboxSelectMode;
@@ -680,7 +829,7 @@
     var html = '<div class="wa-chat">';
     // Header: wapas, naam/number, select toggle
     html += '<div class="wa-chat-head">' +
-      '<button class="wa-back" id="inbox-back" type="button" aria-label="Wapas">←</button>' +
+      '<button class="wa-back" id="inbox-back" type="button" aria-label="Wapas">' + WA_ICON.back + '</button>' +
       waAvatar(name, state.openThread) +
       '<div class="wa-chat-title"><b>' + esc(name) + '</b><span>' + esc(state.openThread) + '</span></div>' +
       '<button class="btn btn-small wa-head-btn" id="inbox-select-toggle" type="button">' +
@@ -725,27 +874,59 @@
       var out = m.direction === 'out';
       html += '<div class="wa-row ' + (out ? 'out' : 'in') + '">' +
         (selectMode ? '<input type="checkbox" class="inbox-check wa-check" value="' + m.id + '">' : '') +
-        '<div class="wa-bubble ' + (out ? 'out' : 'in') + '">' + waBubbleBody(m) +
+        '<div class="wa-bubble ' + (out ? 'out' : 'in') + '" data-wa-bubble="' + m.id + '">' +
+        // WhatsApp jaisa chota teer (chevron): dabane se Delete ka menu
+        // khulta hai. Mobile par bubble ko dair tak dabane (long-press)
+        // se bhi wohi menu khulta hai. Select mode mein ye nahi dikhta,
+        // wahan checkbox + Delete pehle se hai.
+        (selectMode ? '' : '<button class="wa-msg-menu-btn" data-wa-msg-menu="' + m.id +
+          '" type="button" aria-label="Message options" title="Message options">' + WA_ICON.chevron + '</button>') +
+        waBubbleBody(m) +
         '<span class="wa-time">' + esc(waClock(m.createdAt)) +
         (out ? ' <span class="wa-ticks">✓✓</span>' : '') + '</span></div>' +
         (selectMode ? '<button class="btn btn-small wa-del-one" data-inbox-delete="' + m.id + '" type="button">Delete</button>' : '') +
         '</div>';
     });
     html += '</div>';
+    // Aik message ka menu (Delete). Screen par bubble ke paas khulta hai.
+    html += '<div id="wa-msg-menu" class="wa-msg-menu" hidden>' +
+      '<button class="wa-msg-menu-item" data-wa-msg-delete type="button">' +
+      '<span class="wa-msg-menu-icon">' + WA_ICON.trash + '</span>Delete</button></div>';
 
-    // Composer: attach + likhein + send (WhatsApp jaisa)
+    // Composer: attach + likhein + mic/send (WhatsApp jaisa). Khali box
+    // par mic dikhta hai (voice message), likhte hi send button aa jata hai.
     var file = state.inboxFile;
+    var hasText = !!(state.inboxDraft || '').trim();
     html += '<div class="wa-composer">' +
       '<div id="wa-file-chip" class="wa-file-chip"' + (file ? '' : ' hidden') + '>' +
-      (file ? '📎 ' + esc(file.name) + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)' +
-        ' <button id="wa-file-remove" type="button" aria-label="File hatayein">✕</button>' : '') + '</div>' +
-      '<div class="wa-composer-row">' +
-      '<button id="wa-attach-btn" class="wa-attach" type="button" aria-label="File lagayein" title="Tasveer ya PDF lagayein">📎</button>' +
+      (file ? '<span class="wa-chip-icon">' + WA_ICON.doc + '</span><span class="wa-chip-name">' +
+        esc(file.name) + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)</span>' +
+        ' <button id="wa-file-remove" type="button" aria-label="File hatayein">' + WA_ICON.x + '</button>' : '') + '</div>' +
+      '<div class="wa-composer-row" id="wa-composer-row">' +
+      '<div class="wa-attach-wrap">' +
+      '<div id="wa-attach-menu" class="wa-attach-menu" hidden>' +
+      '<button id="wa-menu-file" class="wa-menu-item" type="button">' +
+      '<span class="wa-menu-icon wa-menu-file">' + WA_ICON.image + '</span>Tasveer / PDF</button>' +
+      '<button id="wa-menu-location" class="wa-menu-item" type="button">' +
+      '<span class="wa-menu-icon wa-menu-loc">' + WA_ICON.pin + '</span>Office location bhejein</button>' +
+      '</div>' +
+      '<button id="wa-attach-btn" class="wa-attach" type="button" aria-label="Attach karein" title="Tasveer, PDF ya office location">' + WA_ICON.clip + '</button>' +
+      '</div>' +
       '<input type="file" id="wa-file-input" accept="image/jpeg,image/png,application/pdf" hidden>' +
       '<textarea id="wa-composer-text" rows="1" placeholder="Message likhein…">' + esc(state.inboxDraft || '') + '</textarea>' +
-      '<button id="wa-send-btn" class="wa-send" type="button" aria-label="Bhejein" title="Bhejein">➤</button>' +
+      '<button id="wa-mic-btn" class="wa-send wa-mic" type="button" aria-label="Voice message record karein" title="Voice message"' +
+      (hasText || file ? ' hidden' : '') + '>' + WA_ICON.mic + '</button>' +
+      '<button id="wa-send-btn" class="wa-send" type="button" aria-label="Bhejein" title="Bhejein"' +
+      (hasText || file ? '' : ' hidden') + '>' + WA_ICON.send + '</button>' +
       '</div>' +
-      '<div class="wa-composer-hint">Jawab API number se jayega — aap ka apna number client ko nahi milega. Tasveer (JPG/PNG, 5 MB tak) ya PDF (10 MB tak) laga sakte hain.</div>' +
+      '<div class="wa-composer-row wa-record-row" id="wa-record-row" hidden>' +
+      '<button id="wa-record-cancel" class="wa-record-cancel" type="button" aria-label="Recording cancel karein" title="Cancel">' + WA_ICON.trash + '</button>' +
+      '<span class="wa-record-dot" aria-hidden="true"></span>' +
+      '<span class="wa-record-time" id="wa-record-time">0:00</span>' +
+      '<span class="wa-record-label">Voice record ho raha hai…</span>' +
+      '<button id="wa-record-send" class="wa-send" type="button" aria-label="Voice message bhejein" title="Bhejein">' + WA_ICON.send + '</button>' +
+      '</div>' +
+      '<div class="wa-composer-hint">Jawab API number se jayega — aap ka apna number client ko nahi milega. Pin wale button se tasveer/PDF ya office location, mic se voice message bhej sakte hain.</div>' +
       '</div></div>';
 
     el.innerHTML = html;
@@ -786,6 +967,16 @@
     return data;
   }
 
+  // Khali box = mic, likha/file laga = send (WhatsApp jaisa).
+  function syncComposerButtons() {
+    var ta = $('wa-composer-text');
+    var mic = $('wa-mic-btn'), send = $('wa-send-btn');
+    if (!mic || !send) return;
+    var has = !!((ta && ta.value.trim()) || state.inboxFile);
+    mic.hidden = has;
+    send.hidden = !has;
+  }
+
   async function sendWaComposer() {
     var to = state.openThread;
     if (!to) return;
@@ -796,7 +987,7 @@
     var err = validateAttach(file);
     if (err) { toast(err); return; }
     var btn = $('wa-send-btn');
-    if (btn) { btn.disabled = true; btn.textContent = '…'; }
+    if (btn) btn.disabled = true;
     try {
       if (file) {
         var fd = new FormData();
@@ -809,15 +1000,163 @@
         await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
         toast('Jawab bhej diya.');
       }
+      // Bhejny ke baad box saaf (Ali, 23 Dec 2026): textarea bhi khali
+      // karein, warna renderInbox purana text draft mein wapas le aata
+      // hai aur bheja hua message box mein likha reh jata hai.
       state.inboxDraft = '';
       state.inboxFile = null;
+      if (ta) ta.value = '';
       state.inboxScrollBottom = true;
       await loadInbox();
       var nt = $('wa-composer-text');
-      if (nt) nt.focus();
+      if (nt) { nt.value = ''; autoGrowComposer(); syncComposerButtons(); nt.focus(); }
+    } catch (e) {
+      // Fail ho to likha hua aur file waisi hi rahe, dobara bhej sakain.
+      if (e.message !== 'unauthorized') toast(e.message);
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  // ---------- Voice message (Ali, 23 Dec 2026) ------------------------------
+  // Mic dabayein -> record shuru (timer + cancel/send), send dabayein ->
+  // worker ke zariye WhatsApp audio message. Browser jo format de
+  // (ogg/opus, mp4, ya webm) wahi jata hai; ogg/opus par WhatsApp mein
+  // asal voice-note jaisa dikhta hai, baqi audio ki tarah play hota hai.
+  var waRecorder = null, waRecordStream = null, waRecordChunks = [];
+  var waRecordTimer = null, waRecordStart = 0, waRecordSend = false;
+  var WA_RECORD_MAX_MS = 5 * 60 * 1000;
+
+  function pickRecordMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    var prefs = ['audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+    for (var i = 0; i < prefs.length; i++) {
+      try { if (MediaRecorder.isTypeSupported(prefs[i])) return prefs[i]; } catch (e) {}
+    }
+    return '';
+  }
+
+  function recordExt(mime) {
+    if (/ogg/.test(mime)) return 'ogg';
+    if (/mp4|m4a/.test(mime)) return 'm4a';
+    if (/webm/.test(mime)) return 'webm';
+    return 'audio';
+  }
+
+  function fmtRecordTime(ms) {
+    var s = Math.floor(ms / 1000);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function setRecordUi(on) {
+    var row = $('wa-composer-row'), rec = $('wa-record-row');
+    if (row) row.hidden = on;
+    if (rec) rec.hidden = !on;
+    var chip = $('wa-file-chip');
+    if (chip && on) chip.hidden = true;
+  }
+
+  function stopRecordTracks() {
+    if (waRecordTimer) { clearInterval(waRecordTimer); waRecordTimer = null; }
+    if (waRecordStream) {
+      waRecordStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+      waRecordStream = null;
+    }
+    waRecorder = null;
+    setRecordUi(false);
+    syncComposerButtons();
+  }
+
+  async function startWaRecording() {
+    if (waRecorder) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      toast('Is browser mein voice record nahi ho sakta. Chrome istemal karein.');
+      return;
+    }
+    var stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      toast('Mic ki permission nahi mili. Browser mein mic Allow karein.');
+      return;
+    }
+    var mime = pickRecordMime();
+    var rec;
+    try {
+      rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    } catch (e) {
+      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e2) {} });
+      toast('Voice record shuru nahi hua. Dobara koshish karein.');
+      return;
+    }
+    waRecorder = rec;
+    waRecordStream = stream;
+    waRecordChunks = [];
+    waRecordSend = false;
+    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) waRecordChunks.push(ev.data); };
+    rec.onstop = function () {
+      var send = waRecordSend;
+      var type = (rec.mimeType || mime || 'audio/webm').split(';')[0];
+      var blob = new Blob(waRecordChunks, { type: type });
+      waRecordChunks = [];
+      stopRecordTracks();
+      if (send) sendWaVoice(blob, type);
+    };
+    rec.start();
+    waRecordStart = Date.now();
+    setRecordUi(true);
+    var timeEl = $('wa-record-time');
+    if (timeEl) timeEl.textContent = '0:00';
+    waRecordTimer = setInterval(function () {
+      var elapsed = Date.now() - waRecordStart;
+      var el = $('wa-record-time');
+      if (el) el.textContent = fmtRecordTime(elapsed);
+      if (elapsed >= WA_RECORD_MAX_MS) finishWaRecording(true);
+    }, 250);
+  }
+
+  function finishWaRecording(send) {
+    if (!waRecorder) return;
+    waRecordSend = !!send;
+    try { waRecorder.stop(); } catch (e) { stopRecordTracks(); }
+  }
+
+  async function sendWaVoice(blob, type) {
+    var to = state.openThread;
+    if (!to) return;
+    if (!blob || blob.size < 1000) { toast('Voice bohat choti hai. Thoda lamba bol kar bhejein.'); return; }
+    var btn = $('wa-send-btn');
+    if (btn) btn.disabled = true;
+    try {
+      var fd = new FormData();
+      fd.append('to', to);
+      fd.append('caption', '');
+      fd.append('file', blob, 'voice-message.' + recordExt(type));
+      await apiForm('/api/wa-reply-media', fd);
+      toast('Voice message bhej diya.');
+      state.inboxScrollBottom = true;
+      await loadInbox();
     } catch (e) {
       if (e.message !== 'unauthorized') toast(e.message);
-      if (btn) { btn.disabled = false; btn.textContent = '➤'; }
+    } finally {
+      var b2 = $('wa-send-btn');
+      if (b2) b2.disabled = false;
+      syncComposerButtons();
+    }
+  }
+
+  // Office location aik tap par (Ali, 23 Dec 2026): pin menu se
+  // "Office location bhejein" — client ko naam + Maps link jata hai,
+  // chat mein professional location card dikhta hai.
+  async function sendWaLocation() {
+    var to = state.openThread;
+    if (!to) return;
+    try {
+      await api('/api/wa-reply-location', { method: 'POST', body: { to: to } });
+      toast('Office location bhej di.');
+      state.inboxScrollBottom = true;
+      await loadInbox();
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast(e.message);
     }
   }
 
@@ -1205,6 +1544,7 @@
       if (ev.target && ev.target.id === 'wa-composer-text') {
         state.inboxDraft = ev.target.value;
         autoGrowComposer();
+        syncComposerButtons();
       }
     });
     // Aankh wala button — password box ke ANDAR, koi text nahi.
@@ -1271,11 +1611,53 @@
       }
       var bulk = ev.target.closest('[data-sr-alert-all]');
       if (bulk) { doSrBulkAlert(parseInt(bulk.dataset.srAlertAll, 10)); return; }
+      // Bubble ke chevron se Delete menu; menu ke bahir click par band.
+      var msgMenuBtn = ev.target.closest('[data-wa-msg-menu]');
+      if (msgMenuBtn) {
+        var mid = parseInt(msgMenuBtn.dataset.waMsgMenu, 10);
+        if (state.inboxMsgMenuId === mid) closeWaMsgMenu();
+        else openWaMsgMenu(mid, msgMenuBtn.closest('.wa-bubble') || msgMenuBtn);
+        return;
+      }
+      if (ev.target.closest('[data-wa-msg-delete]')) {
+        var delId = state.inboxMsgMenuId;
+        closeWaMsgMenu();
+        if (delId) {
+          try { await deleteWaMessages([delId]); }
+          catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        }
+        return;
+      }
+      var openMsgMenu = $('wa-msg-menu');
+      if (openMsgMenu && !openMsgMenu.hidden && !ev.target.closest('#wa-msg-menu')) {
+        closeWaMsgMenu();
+      }
       if (ev.target.closest('#wa-send-btn')) { sendWaComposer(); return; }
-      if (ev.target.closest('#wa-attach-btn')) {
+      if (ev.target.closest('#wa-mic-btn')) { startWaRecording(); return; }
+      if (ev.target.closest('#wa-record-cancel')) { finishWaRecording(false); toast('Voice cancel ho gaya.'); return; }
+      if (ev.target.closest('#wa-record-send')) { finishWaRecording(true); return; }
+      if (ev.target.closest('#wa-menu-file')) {
+        var menu1 = $('wa-attach-menu');
+        if (menu1) menu1.hidden = true;
         var fi = $('wa-file-input');
         if (fi) fi.click();
         return;
+      }
+      if (ev.target.closest('#wa-menu-location')) {
+        var menu2 = $('wa-attach-menu');
+        if (menu2) menu2.hidden = true;
+        sendWaLocation();
+        return;
+      }
+      if (ev.target.closest('#wa-attach-btn')) {
+        var menu = $('wa-attach-menu');
+        if (menu) menu.hidden = !menu.hidden;
+        return;
+      }
+      // Attach menu ke bahir click ho to menu band ho jaye.
+      var openMenu = $('wa-attach-menu');
+      if (openMenu && !openMenu.hidden && !ev.target.closest('.wa-attach-wrap')) {
+        openMenu.hidden = true;
       }
       if (ev.target.closest('#wa-file-remove')) {
         state.inboxFile = null;
@@ -1310,13 +1692,8 @@
       if (delSel || delOne) {
         var ids = delOne ? [parseInt(delOne.dataset.inboxDelete, 10)]
           : Array.from(document.querySelectorAll('.inbox-check:checked')).map(function (c) { return parseInt(c.value, 10); });
-        if (!ids.length) { toast('Pehle message select karein.'); return; }
-        if (!confirm(ids.length + ' message delete kar dein?')) return;
         try {
-          await api('/api/wa-messages/delete', { method: 'POST', body: { ids: ids } });
-          toast('Delete ho gaya.');
-          state.inboxSelectMode = false;
-          await loadInbox();
+          if (await deleteWaMessages(ids)) { state.inboxSelectMode = false; renderInbox(); }
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
@@ -1347,7 +1724,7 @@
         renderInbox();
         return;
       }
-      if (ev.target.id === 'inbox-back') {
+      if (ev.target.closest('#inbox-back')) {
         state.openThread = null;
         state.inboxSelectMode = false;
         state.inboxDraft = '';
@@ -1406,6 +1783,41 @@
       }
     });
 
+    // Mobile par bubble ko dair tak dabayein (long-press) to Delete menu
+    // khul jaye, WhatsApp jaisa. Computer par right-click se bhi khulta hai.
+    var waPressTimer = null, waPressFired = false, waPressX = 0, waPressY = 0;
+    function cancelWaPress() {
+      if (waPressTimer) { clearTimeout(waPressTimer); waPressTimer = null; }
+    }
+    document.addEventListener('pointerdown', function (ev) {
+      var bubble = ev.target.closest ? ev.target.closest('[data-wa-bubble]') : null;
+      if (!bubble || ev.target.closest('[data-wa-msg-menu]')) return;
+      waPressFired = false;
+      waPressX = ev.clientX; waPressY = ev.clientY;
+      cancelWaPress();
+      waPressTimer = setTimeout(function () {
+        waPressTimer = null;
+        waPressFired = true;
+        openWaMsgMenu(parseInt(bubble.dataset.waBubble, 10), bubble);
+      }, 550);
+    });
+    document.addEventListener('pointerup', cancelWaPress);
+    document.addEventListener('pointercancel', cancelWaPress);
+    document.addEventListener('pointermove', function (ev) {
+      if (Math.abs(ev.clientX - waPressX) > 10 || Math.abs(ev.clientY - waPressY) > 10) cancelWaPress();
+    });
+    document.addEventListener('click', function (ev) {
+      // Long-press ke baad wala click (masalan location card ka link)
+      // na chale — menu khula hai, pehle wohi band/delete ho.
+      if (waPressFired) { waPressFired = false; ev.preventDefault(); ev.stopPropagation(); }
+    }, true);
+    document.addEventListener('contextmenu', function (ev) {
+      var bubble = ev.target.closest ? ev.target.closest('[data-wa-bubble]') : null;
+      if (!bubble) return;
+      ev.preventDefault();
+      openWaMsgMenu(parseInt(bubble.dataset.waBubble, 10), bubble);
+    });
+
     // Auto-lead toggle (SR Team tab): admin chooses which SRs get
     // auto-assigned interested leads. Change fires for checkboxes.
     document.addEventListener('change', async function (ev) {
@@ -1447,6 +1859,7 @@
       fmtDate: fmtDate, daysBetween: daysBetween, bucketFor: bucketFor, freqLabel: freqLabel,
       reminderMessage: reminderMessage, srAlertMessage: srAlertMessage, srBulkAlertMessage: srBulkAlertMessage,
       checkNewIncoming: checkNewIncoming, resetInboxSoundState: resetInboxSoundState,
-      waMediaLabel: waMediaLabel, waPreview: waPreview, waBubbleBody: waBubbleBody };
+      waMediaLabel: waMediaLabel, waPreview: waPreview, waBubbleBody: waBubbleBody,
+      waSortAsc: waSortAsc };
   }
 })();
