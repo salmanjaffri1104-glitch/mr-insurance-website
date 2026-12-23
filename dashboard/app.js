@@ -136,13 +136,61 @@
   var inboxPollTimer = null;
   var inboxPollBusy = false;
 
+  var speechUnlocked = false;
   function unlockSound() {
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!soundCtx) soundCtx = new AC();
-      if (soundCtx.state === 'suspended') soundCtx.resume();
+      if (AC) {
+        if (!soundCtx) soundCtx = new AC();
+        if (soundCtx.state === 'suspended') soundCtx.resume();
+      }
     } catch (e) { /* awaz na mile to dashboard phir bhi chale */ }
+    // Mobile par bolne wali awaz (speechSynthesis) bhi pehle tap se
+    // unlock karni parti hai, warna naya message aane par khamoshi
+    // rehti hai (Ali, 23 Dec 2026: laptop bol raha tha, mobile nahi).
+    try {
+      if (window.speechSynthesis) {
+        window.speechSynthesis.resume();
+        if (!speechUnlocked) {
+          speechUnlocked = true;
+          var u0 = new SpeechSynthesisUtterance(' ');
+          u0.volume = 0;
+          window.speechSynthesis.speak(u0);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function speakAlert(text) {
+    try {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.resume();
+      for (var vi = 0; vi < 2; vi++) {
+        var u = new SpeechSynthesisUtterance(text);
+        u.volume = 1; u.rate = 0.9; u.pitch = 1.1;
+        window.speechSynthesis.speak(u);
+      }
+    } catch (e) {}
+  }
+
+  // Notification service worker se dikhayein — mobile Chrome mein
+  // new Notification() chalta hi nahi (error deta hai), is liye
+  // dashboard khula honay par bhi mobile par kuch nazar nahi aata tha.
+  function showLocalNotification(title, body) {
+    try {
+      if (!window.Notification || Notification.permission !== 'granted') return;
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          return reg.showNotification(title, {
+            body: body, icon: 'logo.png', badge: 'logo.png',
+            tag: 'mr-insurance-inbox', renotify: true,
+            vibrate: [300, 150, 300, 150, 300], data: { url: '/dashboard/' }
+          });
+        }).catch(function () {});
+      } else {
+        new Notification(title, { body: body });
+      }
+    } catch (e) {}
   }
 
   function beepLoud(times) {
@@ -197,21 +245,10 @@
     if (!inboxBaselineDone) { inboxBaselineDone = true; return false; }
     if (!fresh.length) return false;
     beepLoud(isNewClient ? 3 : 1);
-    try {
-      if (window.speechSynthesis) {
-        for (var vi = 0; vi < 2; vi++) {
-          var u = new SpeechSynthesisUtterance(isNewClient ? 'New client message' : 'Old client message');
-          u.volume = 1; u.rate = 0.9; u.pitch = 1.1;
-          window.speechSynthesis.speak(u);
-        }
-      }
-    } catch (e) {}
+    speakAlert(isNewClient ? 'New client message' : 'Old client message');
     toast(isNewClient ? 'Naya client! Inbox mein naya message aya hai.' : 'Inbox mein naya message aya hai.');
-    try {
-      if (window.Notification && Notification.permission === 'granted') {
-        new Notification(isNewClient ? 'New client message' : 'Old client message', { body: 'Dashboard Inbox mein naya message aya hai.' });
-      }
-    } catch (e) {}
+    showLocalNotification(isNewClient ? 'New client message' : 'Old client message',
+      'Dashboard Inbox mein naya message aya hai.');
     return true;
   }
 
@@ -318,10 +355,25 @@
   function pushSupported() {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   }
+  var pushError = '';
   function updatePushButton() {
-    var btn = $('push-btn');
-    if (!btn) return;
-    btn.hidden = !(pushSupported() && Notification.permission !== 'granted');
+    var btn = $('push-btn'), st = $('push-status');
+    var on = pushSupported() && Notification.permission === 'granted' && pushSetupDone;
+    if (btn) btn.hidden = on;
+    if (!st) return;
+    if (!pushSupported()) {
+      st.textContent = 'Notification: is browser mein nahi chalti — dashboard ko Home Screen par add karke icon se kholein.';
+    } else if (Notification.permission === 'denied') {
+      st.textContent = 'Notification: OFF hai — browser ki site settings mein notification Allow karein.';
+    } else if (on) {
+      st.textContent = 'Notification: ON hai';
+    } else if (pushError) {
+      st.textContent = 'Notification: OFF hai — ' + pushError;
+    } else if (Notification.permission === 'granted') {
+      st.textContent = 'Notification: Allow hai, lekin ON nahi hua — "Notification ON karein" dabayein.';
+    } else {
+      st.textContent = 'Notification: OFF hai';
+    }
   }
   async function subscribePush() {
     var reg = await navigator.serviceWorker.register('sw.js');
@@ -333,25 +385,59 @@
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
       });
     }
-    await api('/api/push-subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+    var res = await api('/api/push-subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+    if (res && res.pushReady === false) {
+      throw new Error('server par notification ki setting (secret) nahi lagi, is liye bell nahi bajegi.');
+    }
+    pushSetupDone = true;
+    pushError = '';
     updatePushButton();
     return true;
   }
   // Login ke baad: permission mili hui ho to khud subscribe; pehli dafa
   // login par permission mangi jati hai; session resume par sirf button
   // dikhta hai taake bina tap ke popup na aaye.
+  // Har login / session resume / app wapas khulne par dobara subscribe
+  // karein — mobile par subscription kabhi kabhi purani ho jati hai ya
+  // pehli dafa save hi nahi hoti, aur phir notification aati hi nahi.
   async function setupPush(askPermission) {
     if (!pushSupported() || !getToken()) { updatePushButton(); return; }
     try {
       if (Notification.permission === 'default' && askPermission) {
         await Notification.requestPermission();
       }
-      if (Notification.permission === 'granted' && !pushSetupDone) {
-        pushSetupDone = true;
+      if (Notification.permission === 'granted') {
         await subscribePush();
       }
-    } catch (e) { pushSetupDone = false; }
+    } catch (e) {
+      pushSetupDone = false;
+      pushError = e.message || 'ON nahi hua.';
+      if (e.message !== 'unauthorized') toast('Notification ON nahi hua: ' + pushError);
+    }
     updatePushButton();
+  }
+
+  // "Awaz test karein": awaz + bolna + notification + server se push,
+  // sab aik tap par check ho jata hai, natija saaf likha aata hai.
+  async function testSoundAndPush() {
+    unlockSound();
+    beepLoud(1);
+    speakAlert('New client message');
+    showLocalNotification('New client message', 'Ye test notification hai.');
+    if (!getToken()) return;
+    try {
+      var r = await api('/api/push-test', { method: 'POST', body: {} });
+      if (!r.subscriptions) {
+        toast('Awaz test ho gaya. Notification abhi ON nahi hai — pehle "Notification ON karein" dabayein.');
+      } else if (r.sent > 0) {
+        toast('Test notification bhej di (' + r.sent + ' device). Dashboard band karke bhi aani chahiye.');
+      } else {
+        toast('Test notification nahi gayi (fail: ' + (r.failed || 0) + '). ' +
+          (r.pushReady === false ? 'Server par secret nahi laga.' : 'Notification dobara ON karke dekhein.'));
+      }
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast('Push test nahi hua: ' + e.message);
+    }
   }
   async function removePush() {
     try {
@@ -364,6 +450,8 @@
       }
     } catch (e) {}
     pushSetupDone = false;
+    pushError = '';
+    updatePushButton();
   }
 
   function showApp() {
@@ -506,6 +594,8 @@
     doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/></svg>',
     pin: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>',
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.03 1.03 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14Z"/></svg>',
     chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'
   };
 
@@ -923,7 +1013,9 @@
       '<button id="wa-record-cancel" class="wa-record-cancel" type="button" aria-label="Recording cancel karein" title="Cancel">' + WA_ICON.trash + '</button>' +
       '<span class="wa-record-dot" aria-hidden="true"></span>' +
       '<span class="wa-record-time" id="wa-record-time">0:00</span>' +
-      '<span class="wa-record-label">Voice record ho raha hai…</span>' +
+      '<canvas id="wa-record-wave" class="wa-record-wave" width="240" height="36" aria-hidden="true"></canvas>' +
+      '<span class="wa-record-label" id="wa-record-label">Recording… bolain</span>' +
+      '<button id="wa-record-pause" class="wa-record-pause" type="button" aria-label="Recording rokain / dobara shuru karein" title="Rokain">' + WA_ICON.pause + '</button>' +
       '<button id="wa-record-send" class="wa-send" type="button" aria-label="Voice message bhejein" title="Bhejein">' + WA_ICON.send + '</button>' +
       '</div>' +
       '<div class="wa-composer-hint">Jawab API number se jayega — aap ka apna number client ko nahi milega. Pin wale button se tasveer/PDF ya office location, mic se voice message bhej sakte hain.</div>' +
@@ -1024,6 +1116,8 @@
   // asal voice-note jaisa dikhta hai, baqi audio ki tarah play hota hai.
   var waRecorder = null, waRecordStream = null, waRecordChunks = [];
   var waRecordTimer = null, waRecordStart = 0, waRecordSend = false;
+  var waRecordPaused = false, waRecordPauseStart = 0, waRecordPausedMs = 0;
+  var waWaveCtx = null, waWaveAnalyser = null, waWaveRaf = null, waWaveLevels = [], waWaveLast = 0;
   var WA_RECORD_MAX_MS = 5 * 60 * 1000;
 
   function pickRecordMime() {
@@ -1055,7 +1149,103 @@
     if (chip && on) chip.hidden = true;
   }
 
+  // Live waveform: bolne par line ki lakeerein moti/oonchi, khamoshi
+  // par choti — WhatsApp jaisa, taake pata chale recording ho rahi
+  // hai aur awaz ja rahi hai (Ali, 23 Dec 2026).
+  // RMS (0..1) -> waveform bar ki oonchai (0.04..1). Khamoshi par
+  // choti lakeer, zor se bolne par poori oonchi.
+  function waveLevel(rms) {
+    return Math.min(1, Math.max(0.04, rms * 3.2 + 0.04));
+  }
+
+  function drawWave() {
+    var cv = $('wa-record-wave');
+    if (!cv || !cv.getContext) return;
+    var g = cv.getContext('2d');
+    var W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    var bars = 40, bw = W / bars;
+    for (var i = 0; i < bars; i++) {
+      var lvl = waWaveLevels[waWaveLevels.length - bars + i];
+      if (lvl == null) lvl = 0.04;
+      var h = Math.max(3, Math.min(H - 2, lvl * H));
+      g.fillStyle = waRecordPaused ? '#b0bec5' : '#00a884';
+      var x = i * bw + bw * 0.25, w = bw * 0.5, y = (H - h) / 2;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, w / 2); else g.rect(x, y, w, h);
+      g.fill();
+    }
+  }
+
+  function waveLoop(ts) {
+    if (!waRecorder) return;
+    waWaveRaf = requestAnimationFrame(waveLoop);
+    if (ts - waWaveLast < 60) return;
+    waWaveLast = ts;
+    var level = 0.04;
+    if (waWaveAnalyser && !waRecordPaused) {
+      var buf = new Uint8Array(waWaveAnalyser.fftSize);
+      waWaveAnalyser.getByteTimeDomainData(buf);
+      var sum = 0;
+      for (var i = 0; i < buf.length; i++) { var d = (buf[i] - 128) / 128; sum += d * d; }
+      level = waveLevel(Math.sqrt(sum / buf.length));
+    }
+    waWaveLevels.push(level);
+    if (waWaveLevels.length > 120) waWaveLevels.shift();
+    drawWave();
+  }
+
+  function startWave(stream) {
+    waWaveLevels = [];
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      waWaveCtx = new AC();
+      if (waWaveCtx.state === 'suspended') waWaveCtx.resume();
+      var src = waWaveCtx.createMediaStreamSource(stream);
+      waWaveAnalyser = waWaveCtx.createAnalyser();
+      waWaveAnalyser.fftSize = 512;
+      src.connect(waWaveAnalyser);
+    } catch (e) { waWaveAnalyser = null; }
+    waWaveLast = 0;
+    waWaveRaf = requestAnimationFrame(waveLoop);
+  }
+
+  function stopWave() {
+    if (waWaveRaf) { cancelAnimationFrame(waWaveRaf); waWaveRaf = null; }
+    waWaveAnalyser = null;
+    if (waWaveCtx) { try { waWaveCtx.close(); } catch (e) {} waWaveCtx = null; }
+  }
+
+  function recordElapsedMs() {
+    var paused = waRecordPausedMs + (waRecordPaused ? Date.now() - waRecordPauseStart : 0);
+    return Date.now() - waRecordStart - paused;
+  }
+
+  function toggleWaRecordPause() {
+    if (!waRecorder) return;
+    var btn = $('wa-record-pause'), label = $('wa-record-label');
+    try {
+      if (!waRecordPaused && waRecorder.state === 'recording' && waRecorder.pause) {
+        waRecorder.pause();
+        waRecordPaused = true;
+        waRecordPauseStart = Date.now();
+        if (btn) { btn.innerHTML = WA_ICON.play; btn.title = 'Dobara shuru karein'; }
+        if (label) label.textContent = 'Ruka hua hai';
+        drawWave();
+      } else if (waRecordPaused && waRecorder.state === 'paused' && waRecorder.resume) {
+        waRecorder.resume();
+        waRecordPausedMs += Date.now() - waRecordPauseStart;
+        waRecordPaused = false;
+        if (btn) { btn.innerHTML = WA_ICON.pause; btn.title = 'Rokain'; }
+        if (label) label.textContent = 'Recording… bolain';
+      }
+    } catch (e) { toast('Recording rokna is browser mein nahi chalta.'); }
+  }
+
   function stopRecordTracks() {
+    stopWave();
+    waRecordPaused = false; waRecordPausedMs = 0;
     if (waRecordTimer) { clearInterval(waRecordTimer); waRecordTimer = null; }
     if (waRecordStream) {
       waRecordStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
@@ -1076,7 +1266,10 @@
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
-      toast('Mic ki permission nahi mili. Browser mein mic Allow karein.');
+      if (e && e.name === 'NotFoundError') toast('Is device mein mic nahi mila.');
+      else if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
+        toast('Mic ki permission band hai. Browser ki site settings mein mic Allow karein, phir dobara dabayein.');
+      } else toast('Mic nahi khula. Dobara koshish karein.');
       return;
     }
     var mime = pickRecordMime();
@@ -1101,13 +1294,15 @@
       stopRecordTracks();
       if (send) sendWaVoice(blob, type);
     };
-    rec.start();
+    rec.start(250);
     waRecordStart = Date.now();
+    waRecordPaused = false; waRecordPausedMs = 0;
     setRecordUi(true);
+    startWave(stream);
     var timeEl = $('wa-record-time');
     if (timeEl) timeEl.textContent = '0:00';
     waRecordTimer = setInterval(function () {
-      var elapsed = Date.now() - waRecordStart;
+      var elapsed = recordElapsedMs();
       var el = $('wa-record-time');
       if (el) el.textContent = fmtRecordTime(elapsed);
       if (elapsed >= WA_RECORD_MAX_MS) finishWaRecording(true);
@@ -1375,17 +1570,6 @@
     // SRs have no SR Team tab — never let them open it.
     if (name === 'team' && isSr()) name = 'aaj';
     state.tab = name;
-    var pushBtn = $('push-btn');
-    if (pushBtn) pushBtn.addEventListener('click', async function () {
-      try {
-        if (!pushSupported()) { toast('Is browser mein notification nahi chalti. Dashboard ko Home Screen par add karke kholein.'); return; }
-        var perm = await Notification.requestPermission();
-        if (perm !== 'granted') { toast('Notification Allow karein, warna dashboard band honay par bell nahi bajegi.'); updatePushButton(); return; }
-        pushSetupDone = true;
-        await subscribePush();
-        toast('Notification ON ho gaya — dashboard band ho tab bhi bell bajegi.');
-      } catch (e) { toast('Notification ON nahi hua: ' + e.message); }
-    });
 
     document.querySelectorAll('.tab').forEach(function (t) {
       t.classList.toggle('active', t.dataset.tab === name);
@@ -1533,6 +1717,27 @@
     // Mobile browser ki shart: awaz se pehle user ka aik tap chahiye.
     document.addEventListener('pointerdown', unlockSound);
     document.addEventListener('keydown', unlockSound);
+    // App wapas samne aaye to notification subscription taza kar dein
+    // aur awaz unlock rakhein (mobile par yehi masla hota hai).
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && getToken()) { unlockSound(); setupPush(false); }
+    });
+    var pushBtn = $('push-btn');
+    if (pushBtn) pushBtn.addEventListener('click', async function () {
+      try {
+        if (!pushSupported()) { toast('Is browser mein notification nahi chalti. Dashboard ko Home Screen par add karke icon se kholein.'); updatePushButton(); return; }
+        var perm = await Notification.requestPermission();
+        if (perm !== 'granted') { toast('Notification Allow karein, warna dashboard band honay par bell nahi bajegi.'); updatePushButton(); return; }
+        await subscribePush();
+        toast('Notification ON ho gaya — dashboard band ho tab bhi bell bajegi.');
+      } catch (e) {
+        pushSetupDone = false; pushError = e.message || 'ON nahi hua.';
+        toast('Notification ON nahi hua: ' + pushError);
+        updatePushButton();
+      }
+    });
+    var soundTestBtn = $('sound-test-btn');
+    if (soundTestBtn) soundTestBtn.addEventListener('click', testSoundAndPush);
     // Composer: Enter = bhejein, Shift+Enter = nayi line (WhatsApp jaisa).
     document.addEventListener('keydown', function (ev) {
       if (ev.target && ev.target.id === 'wa-composer-text' && ev.key === 'Enter' && !ev.shiftKey) {
@@ -1636,6 +1841,7 @@
       if (ev.target.closest('#wa-mic-btn')) { startWaRecording(); return; }
       if (ev.target.closest('#wa-record-cancel')) { finishWaRecording(false); toast('Voice cancel ho gaya.'); return; }
       if (ev.target.closest('#wa-record-send')) { finishWaRecording(true); return; }
+      if (ev.target.closest('#wa-record-pause')) { toggleWaRecordPause(); return; }
       if (ev.target.closest('#wa-menu-file')) {
         var menu1 = $('wa-attach-menu');
         if (menu1) menu1.hidden = true;
@@ -1860,6 +2066,6 @@
       reminderMessage: reminderMessage, srAlertMessage: srAlertMessage, srBulkAlertMessage: srBulkAlertMessage,
       checkNewIncoming: checkNewIncoming, resetInboxSoundState: resetInboxSoundState,
       waMediaLabel: waMediaLabel, waPreview: waPreview, waBubbleBody: waBubbleBody,
-      waSortAsc: waSortAsc };
+      waSortAsc: waSortAsc, waveLevel: waveLevel, fmtRecordTime: fmtRecordTime };
   }
 })();
