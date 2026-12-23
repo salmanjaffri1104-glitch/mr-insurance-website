@@ -2,7 +2,7 @@
 // Mr Insurance Dashboard — standalone frontend (no build step, vanilla JS)
 // ----------------------------------------------------------------------------
 // SECURITY: this page contains NO client data. Everything loads from the API
-// only after the owner logs in. The session token lives in sessionStorage
+// only after the owner logs in. The session token lives in localStorage
 // (this tab only) and is cleared on logout or when the tab closes.
 // The password is never stored here — it is typed on the login screen and
 // checked once by the Worker (POST /api/login).
@@ -122,9 +122,132 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, 3500);
   }
 
+  // ---------- naya message: tez awaz (Ali, 22 Dec 2026) --------------------
+  // Dashboard khula ho to har 15 second Inbox khud check hota hai.
+  // Naya client (pehle kabhi message na aya ho) = 3 dafa tez awaz.
+  // Purana client = 1 dafa. Mobile par vibration bhi.
+  // Note: mobile browser awaz tabhi deta hai jab user aik dafa screen
+  // tap kar chuka ho (login dabana hi kaafi hai), aur dashboard band /
+  // screen lock ho to browser awaz nahi de sakta.
+  var soundCtx = null;
+  var inboxBaselineDone = false;
+  var knownWaIds = {};
+  var maxSeenIncomingId = 0;
+  var inboxPollTimer = null;
+  var inboxPollBusy = false;
+
+  function unlockSound() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!soundCtx) soundCtx = new AC();
+      if (soundCtx.state === 'suspended') soundCtx.resume();
+    } catch (e) { /* awaz na mile to dashboard phir bhi chale */ }
+  }
+
+  function beepLoud(times) {
+    unlockSound();
+    try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+    if (navigator.vibrate) {
+      try { navigator.vibrate(times > 1 ? [300, 150, 300, 150, 300] : [300]); } catch (e) {}
+    }
+    if (!soundCtx) return;
+    try {
+      var comp = soundCtx.createDynamicsCompressor();
+      comp.connect(soundCtx.destination);
+      var t0 = soundCtx.currentTime + 0.02;
+      for (var i = 0; i < times; i++) {
+        var start = t0 + i * 0.55;
+        [1046, 1568].forEach(function (freq, j) {
+          var osc = soundCtx.createOscillator();
+          var gain = soundCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          var s = start + j * 0.22;
+          gain.gain.setValueAtTime(0.0001, s);
+          gain.gain.exponentialRampToValueAtTime(0.95, s + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, s + 0.21);
+          osc.connect(gain); gain.connect(comp);
+          osc.start(s); osc.stop(s + 0.23);
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function resetInboxSoundState() {
+    inboxBaselineDone = false;
+    knownWaIds = {};
+    maxSeenIncomingId = 0;
+  }
+
+  // Returns true jab waqai naya incoming message aya ho.
+  function checkNewIncoming(messages) {
+    var fresh = [];
+    var isNewClient = false;
+    (messages || []).forEach(function (m) {
+      if (m.direction === 'in' && Number(m.id) > maxSeenIncomingId && inboxBaselineDone) {
+        fresh.push(m);
+        if (!knownWaIds[m.waId]) isNewClient = true;
+      }
+    });
+    (messages || []).forEach(function (m) {
+      if (m.waId) knownWaIds[m.waId] = true;
+      if (m.direction === 'in' && Number(m.id) > maxSeenIncomingId) maxSeenIncomingId = Number(m.id);
+    });
+    if (!inboxBaselineDone) { inboxBaselineDone = true; return false; }
+    if (!fresh.length) return false;
+    beepLoud(isNewClient ? 3 : 1);
+    try {
+      if (window.speechSynthesis) {
+        for (var vi = 0; vi < 2; vi++) {
+          var u = new SpeechSynthesisUtterance(isNewClient ? 'New client message' : 'Old client message');
+          u.volume = 1; u.rate = 0.9; u.pitch = 1.1;
+          window.speechSynthesis.speak(u);
+        }
+      }
+    } catch (e) {}
+    toast(isNewClient ? 'Naya client! Inbox mein naya message aya hai.' : 'Inbox mein naya message aya hai.');
+    try {
+      if (window.Notification && Notification.permission === 'granted') {
+        new Notification(isNewClient ? 'New client message' : 'Old client message', { body: 'Dashboard Inbox mein naya message aya hai.' });
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  function userBusyInInbox() {
+    var ae = document.activeElement;
+    if (ae && ae.dataset && ae.dataset.waReplyText) return true;
+    var typed = false;
+    document.querySelectorAll('[data-wa-reply-text]').forEach(function (inp) { if (inp.value.trim()) typed = true; });
+    if (typed) return true;
+    return !!document.querySelector('.inbox-check:checked');
+  }
+
+  async function pollInbox() {
+    if (inboxPollBusy || !getToken()) return;
+    inboxPollBusy = true;
+    try {
+      var d = await api('/api/wa-messages');
+      var msgs = d.messages || [];
+      var hadNew = checkNewIncoming(msgs);
+      state.messages = msgs;
+      // Jawab likhte / select karte waqt screen dobara na banayein,
+      // warna likha hua jawab ur jayega. Awaz phir bhi bajegi.
+      if (hadNew && state.tab === 'inbox' && !userBusyInInbox()) renderInbox();
+    } catch (e) { /* network hichki par khamoshi — agla check 15s baad */ }
+    inboxPollBusy = false;
+  }
+
+  function startInboxPolling() {
+    if (inboxPollTimer) return;
+    pollInbox();
+    inboxPollTimer = setInterval(pollInbox, 15000);
+  }
+
   // ---------- API -----------------------------------------------------------
 
-  function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ''; }
+  function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
 
   async function api(path, options) {
     options = options || {};
@@ -156,7 +279,8 @@
   // ---------- login gate ----------------------------------------------------
 
   function showLogin(message) {
-    sessionStorage.removeItem(TOKEN_KEY);
+    resetInboxSoundState();
+    localStorage.removeItem(TOKEN_KEY);
     $('app').hidden = true;
     $('login-screen').hidden = false;
     $('login-screen').style.display = '';
@@ -206,6 +330,7 @@
     fillSrSelects();
     applyRoleUI();
     render();
+    startInboxPolling();
   }
 
   // Role-based view: an SR sees only their own clients, no SR Team tab, no
@@ -241,6 +366,7 @@
   async function loadInbox() {
     var d = await api('/api/wa-messages');
     state.messages = d.messages || [];
+    checkNewIncoming(state.messages);
     renderInbox();
   }
 
@@ -665,6 +791,9 @@
   // ---------- events --------------------------------------------------------
 
   function bindEvents() {
+    // Mobile browser ki shart: awaz se pehle user ka aik tap chahiye.
+    document.addEventListener('pointerdown', unlockSound);
+    document.addEventListener('keydown', unlockSound);
     // Aankh wala button — password box ke ANDAR, koi text nahi.
     // Login screen khulte hi password phir chhupa diya jata hai.
     $('toggle-password').addEventListener('click', function () {
@@ -682,7 +811,7 @@
       var err = $('login-error');
       try {
         var data = await apiLogin(code);
-        sessionStorage.setItem(TOKEN_KEY, data.token);
+        localStorage.setItem(TOKEN_KEY, data.token);
         // Who logged in? Admin (Ali) or one SR — the role decides the view.
         state.me = { role: data.role || 'admin', srId: data.srId || null,
           srName: data.srName || OWNER_NAME, srPhone: data.srPhone || OWNER_PHONE };
@@ -730,7 +859,8 @@
       var waReply = ev.target.closest('[data-wa-reply]');
       if (waReply) {
         var to = waReply.dataset.waReply;
-        var inp = document.querySelector('[data-wa-reply-text="' + to + '"]');
+        var row = waReply.closest('.sr-phone-row');
+        var inp = row ? row.querySelector('[data-wa-reply-text]') : document.querySelector('[data-wa-reply-text="' + to + '"]');
         var text = inp ? inp.value.trim() : '';
         if (!text) { toast('Pehle jawab likhein.'); return; }
         try {
@@ -856,6 +986,7 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { normalizeWaNumber: normalizeWaNumber, waLink: waLink, fmtRs: fmtRs,
       fmtDate: fmtDate, daysBetween: daysBetween, bucketFor: bucketFor, freqLabel: freqLabel,
-      reminderMessage: reminderMessage, srAlertMessage: srAlertMessage, srBulkAlertMessage: srBulkAlertMessage };
+      reminderMessage: reminderMessage, srAlertMessage: srAlertMessage, srBulkAlertMessage: srBulkAlertMessage,
+      checkNewIncoming: checkNewIncoming, resetInboxSoundState: resetInboxSoundState };
   }
 })();
