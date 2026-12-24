@@ -32,3 +32,8 @@ self.addEventListener('notificationclick', function (event) {
     })
   );
 });
+// PWA install (desktop/mobile) ke liye fetch handler — data cache nahi,
+// sab network se seedha.
+self.addEventListener('fetch', function (event) {
+  event.respondWith(fetch(event.request));
+});

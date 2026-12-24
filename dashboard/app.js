@@ -2461,6 +2461,43 @@
     });
   }
 
+
+  // ---------- App install (Ali, 24 Dec 2026) ----------
+  // Mobile Android: APK download (website par host). Desktop Chrome/Edge:
+  // PWA install prompt. App ke andar / pehle se installed ho to button chhupa.
+  var deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferredInstall = e;
+  });
+  function appAlreadyInstalled() {
+    return !!window.MrInsuranceApp ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+  }
+  function updateInstallButtons() {
+    var hide = appAlreadyInstalled();
+    ['install-btn', 'install-btn-login'].forEach(function (id) {
+      var b = $(id); if (b) b.hidden = hide;
+    });
+  }
+  async function installApp() {
+    if (deferredInstall) {
+      deferredInstall.prompt();
+      try { await deferredInstall.userChoice; } catch (e) {}
+      deferredInstall = null; updateInstallButtons(); return;
+    }
+    if (/Android/i.test(navigator.userAgent)) {
+      window.location.href = 'Mr-Insurance-Dashboard.apk';
+      toast('App download ho rahi hai — download ke baad file par tap karke Install karein. "Install unknown apps" aaye to Allow kar dein.');
+      return;
+    }
+    toast('Desktop par install: Chrome/Edge ke address bar mein install wala icon dabayein, ya menu (⋮) > "Mr Insurance install karein" chunein. Phir app desktop se seedha khulegi.');
+  }
+  ['install-btn', 'install-btn-login'].forEach(function (id) {
+    var b = $(id); if (b) b.addEventListener('click', installApp);
+  });
+  updateInstallButtons();
+
   // ---------- boot ----------------------------------------------------------
 
   bindEvents();
