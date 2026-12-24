@@ -398,11 +398,20 @@
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   }
   var pushError = '';
+  // Android Chrome (app nahi): browser notification normal tune bajati
+  // hai aur app ki awaz se takrati hai — hamesha band rakho, app use karo.
+  function isAndroidChrome() {
+    return /Android/i.test(navigator.userAgent) && !window.MrInsuranceApp;
+  }
   function updatePushButton() {
     var btn = $('push-btn'), st = $('push-status');
     var on = pushSupported() && Notification.permission === 'granted' && pushSetupDone;
-    if (btn) btn.hidden = on;
+    if (btn) btn.hidden = on || isAndroidChrome();
     if (!st) return;
+    if (isAndroidChrome()) {
+      st.textContent = 'Mobile par Mr Insurance app use karein — browser notification band hai, app ki awaz aayegi.';
+      return;
+    }
     if (!pushSupported()) {
       st.textContent = 'Notification: is browser mein nahi chalti — dashboard ko Home Screen par add karke icon se kholein.';
     } else if (Notification.permission === 'denied') {
@@ -443,6 +452,11 @@
   // karein — mobile par subscription kabhi kabhi purani ho jati hai ya
   // pehli dafa save hi nahi hoti, aur phir notification aati hi nahi.
   async function setupPush(askPermission) {
+    if (isAndroidChrome()) {
+      // Purani browser subscription khud khatam — normal tune band.
+      if (getToken()) { try { await removePush(); } catch (e) {} }
+      updatePushButton(); return;
+    }
     if (!pushSupported() || !getToken()) { updatePushButton(); return; }
     try {
       if (Notification.permission === 'default' && askPermission) {
@@ -2054,6 +2068,7 @@
     });
     var pushBtn = $('push-btn');
     if (pushBtn) pushBtn.addEventListener('click', async function () {
+      if (isAndroidChrome()) { toast('Mobile par Mr Insurance app use karein — browser notification band hai.'); updatePushButton(); return; }
       try {
         if (!pushSupported()) { toast('Is browser mein notification nahi chalti. Dashboard ko Home Screen par add karke icon se kholein.'); updatePushButton(); return; }
         var perm = await Notification.requestPermission();
@@ -2502,12 +2517,16 @@
     });
     ['app-version', 'app-version-login'].forEach(function (id) {
       var el = $(id); if (!el) return;
+      el.hidden = false;
       if (inApp) {
-        el.hidden = false;
         el.textContent = outdated
           ? 'App purani hai' + (ver ? ' (v' + ver + ')' : '') + ' — update karein, awaz theek ho jayegi'
           : 'App v' + ver + ' — latest hai ✓';
-      } else { el.hidden = true; }
+      } else if (/Android/i.test(navigator.userAgent)) {
+        el.textContent = 'Ye browser hai — awaz ke liye Mr Insurance app kholein (nayi v' + LATEST_APP_VERSION + ')';
+      } else {
+        el.textContent = 'Mobile app nayi v' + LATEST_APP_VERSION + ' hai';
+      }
     });
   }
   async function installApp() {
