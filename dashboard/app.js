@@ -10,7 +10,22 @@
 (function () {
   'use strict';
 
-  var API_BASE = (window.APP_CONFIG && window.APP_CONFIG.API_BASE) || '';
+  // Same-origin API pehle (24 Dec 2026 raat): mobile se
+  // api.mrinsurance.pk fetch rukta tha, mrinsurance.pk khulta tha.
+  // Pehle mrinsurance.pk/dashboard/api (Cloudflare route), fail ho to
+  // api.mrinsurance.pk — jo chal jaye wohi yaad rehta hai.
+  var API_BASES = [];
+  [window.location.origin + '/dashboard',
+   (window.APP_CONFIG && window.APP_CONFIG.API_BASE) || '',
+   'https://api.mrinsurance.pk'].forEach(function (b) {
+    b = String(b || '').replace(/\/$/, '');
+    if (/^https?:\/\//.test(b) && API_BASES.indexOf(b) === -1) API_BASES.push(b);
+  });
+  var API_BASE = API_BASES[0] || '';
+  try {
+    var savedBase = localStorage.getItem('mi-api-base');
+    if (savedBase && API_BASES.indexOf(savedBase) !== -1) API_BASE = savedBase;
+  } catch (e) {}
   var OWNER_NAME = 'Ali Salman';
   var OWNER_PHONE = '0336-3598210'; // shown in every message so clients call back here
   var TOKEN_KEY = 'mi-dashboard-token';
@@ -335,17 +350,40 @@
     throw lastErr || new Error('Network masla hai — thodi dair baad dobara koshish karein.');
   }
 
+  // Har base par koshish: network fail ya HTML 404 (route abhi nahi
+  // laga) ho to agla base. POST par fallback sirf ijazat ho to
+  // (message dobara bhejne ka khatra na ho).
+  async function fetchApi(path, opts, tries, allowFallback) {
+    var bases = [API_BASE].concat(API_BASES.filter(function (b) { return b !== API_BASE; }));
+    if (!allowFallback) bases = bases.slice(0, 1);
+    var lastErr = null;
+    for (var i = 0; i < bases.length; i++) {
+      try {
+        var res = await fetchRetry(bases[i] + path, opts, tries);
+        var ct = (res.headers.get('content-type') || '');
+        if ((res.status === 404 || res.status === 405) && ct.indexOf('text/html') !== -1 && i < bases.length - 1) continue;
+        if (API_BASE !== bases[i]) {
+          API_BASE = bases[i];
+          try { localStorage.setItem('mi-api-base', API_BASE); } catch (e) {}
+        }
+        return res;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('Network masla hai — thodi dair baad dobara koshish karein.');
+  }
+
   async function api(path, options) {
     options = options || {};
     var headers = { 'Content-Type': 'application/json' };
     var token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
     var method = options.method || 'GET';
-    var res = await fetchRetry(API_BASE + path, {
+    var res = await fetchApi(path, {
       method: method,
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
-    }, method === 'GET' ? 4 : 1);
+    }, method === 'GET' ? 2 : 1,
+      method === 'GET' || path === '/api/push-subscribe' || path === '/api/push-unsubscribe');
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -353,11 +391,11 @@
   }
 
   async function apiLogin(code) {
-    var res = await fetchRetry(API_BASE + '/api/login', {
+    var res = await fetchApi('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: code }),
-    }, 3);
+    }, 2, true);
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Login failed (' + res.status + ')'));
     return data;
@@ -408,8 +446,26 @@
     var on = pushSupported() && Notification.permission === 'granted' && pushSetupDone;
     if (btn) btn.hidden = on || isAndroidChrome();
     if (!st) return;
+    if (window.MrInsuranceApp) {
+      var bridgeStatus = '';
+      try { bridgeStatus = window.MrInsuranceApp.getFcmStatus ? String(window.MrInsuranceApp.getFcmStatus()) : ''; } catch (e) {}
+      if (serverPushStatus && serverPushStatus.fcmTokens > 0) {
+        st.textContent = 'Awaz notification: ON hai ✓ — app token server par hai, band app par bhi awaz aayegi.';
+      } else if (bridgeStatus === 'on') {
+        st.textContent = 'Awaz notification: app se token gaya hai, server par check ho raha hai…';
+      } else {
+        st.textContent = 'Awaz notification: token server par NAHI gaya — internet ON karke app band karke dobara kholein.';
+      }
+      if (btn) btn.hidden = true;
+      return;
+    }
     if (isAndroidChrome()) {
-      st.textContent = 'Mobile par Mr Insurance app use karein — browser notification band hai, app ki awaz aayegi.';
+      st.textContent = 'Ye browser hai, app nahi — browser notification band hai. ' +
+        (serverPushStatus
+          ? (serverPushStatus.fcmTokens > 0
+            ? 'App token server par hai ✓, awaz app se aayegi.'
+            : 'App token server par NAHI hai — Mr Insurance app khol kar login karein.')
+          : 'Awaz ke liye Mr Insurance app kholein.');
       return;
     }
     if (!pushSupported()) {
@@ -451,12 +507,24 @@
   // Har login / session resume / app wapas khulne par dobara subscribe
   // karein — mobile par subscription kabhi kabhi purani ho jati hai ya
   // pehli dafa save hi nahi hoti, aur phir notification aati hi nahi.
+  // Diagnostic: app token server par hai ya nahi — header mein saaf
+  // likha aaye taake screenshot se pakka pata chale (24 Dec raat).
+  var serverPushStatus = null;
+  async function checkPushStatus() {
+    if (!getToken()) return;
+    try {
+      serverPushStatus = await api('/api/push-status');
+    } catch (e) { serverPushStatus = null; }
+    updatePushButton();
+  }
   async function setupPush(askPermission) {
     if (isAndroidChrome()) {
-      // Purani browser subscription khud khatam — normal tune band.
-      if (getToken()) { try { await removePush(); } catch (e) {} }
+      // Purani browser/PWA subscription khud khatam — normal tune band.
+      try { await removePush(); } catch (e) {}
+      checkPushStatus();
       updatePushButton(); return;
     }
+    checkPushStatus();
     if (!pushSupported() || !getToken()) { updatePushButton(); return; }
     try {
       if (Notification.permission === 'default' && askPermission) {
@@ -520,7 +588,7 @@
   }
 
   async function tryResumeSession() {
-    if (!API_BASE || API_BASE.indexOf('REPLACE-WITH') !== -1) {
+    if (!API_BASES.length) {
       showLogin('API abhi set nahi hai — config.js mein Worker URL daalein (deploy guide dekhein).');
       return;
     }
@@ -832,7 +900,7 @@
     var headers = {};
     var token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
-    waMediaPromises[id] = fetch(API_BASE + '/api/wa-media/' + encodeURIComponent(id), { headers: headers })
+    waMediaPromises[id] = fetchApi('/api/wa-media/' + encodeURIComponent(id), { headers: headers }, 2, true)
       .then(function (res) {
         if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
         if (!res.ok) throw new Error('media ' + res.status);
@@ -1377,7 +1445,7 @@
     var headers = {};
     var token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
-    var res = await fetch(API_BASE + path, { method: 'POST', headers: headers, body: formData });
+    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, false);
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -2487,7 +2555,7 @@
   // Latest app version — nayi APK aaye to yahan badlein. App ke andar
   // version nazar aata hai; purani app ho to "App update karein"
   // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
-  var LATEST_APP_VERSION = '1.7';
+  var LATEST_APP_VERSION = '1.8';
   function appVersion() {
     try {
       if (window.MrInsuranceApp && window.MrInsuranceApp.getVersion) {
