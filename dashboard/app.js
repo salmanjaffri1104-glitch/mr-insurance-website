@@ -678,7 +678,10 @@
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
     pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.03 1.03 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14Z"/></svg>',
-    chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'
+    chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
   };
 
   // Media message ki saaf pehchan: [image] jaisi placeholder ya file naam.
@@ -729,7 +732,6 @@
   // fetch karke blob URL banate hain aur cache kar lete hain taake dobara
   // render par media phir se load na ho.
   var waMediaUrls = {};
-  var waMediaLoading = {};
 
   function applyWaMedia(id, url) {
     document.querySelectorAll('[data-wa-media="' + id + '"]').forEach(function (el) {
@@ -740,28 +742,37 @@
     });
   }
 
+  // Media blob URL laayein (cache ke saath) — hydrate, Open aur Download
+  // teeno yehi istemal karte hain.
+  var waMediaPromises = {};
+  function ensureWaMediaUrl(id) {
+    if (waMediaUrls[id]) return Promise.resolve(waMediaUrls[id]);
+    if (waMediaPromises[id]) return waMediaPromises[id];
+    var headers = {};
+    var token = getToken();
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    waMediaPromises[id] = fetch(API_BASE + '/api/wa-media/' + encodeURIComponent(id), { headers: headers })
+      .then(function (res) {
+        if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
+        if (!res.ok) throw new Error('media ' + res.status);
+        return res.blob();
+      })
+      .then(function (blob) {
+        waMediaUrls[id] = URL.createObjectURL(blob);
+        return waMediaUrls[id];
+      })
+      .then(function (url) { delete waMediaPromises[id]; return url; },
+        function (e) { delete waMediaPromises[id]; throw e; });
+    return waMediaPromises[id];
+  }
+
   function hydrateWaMedia() {
     var ids = {};
     document.querySelectorAll('[data-wa-media]').forEach(function (el) {
       ids[el.getAttribute('data-wa-media')] = true;
     });
     Object.keys(ids).forEach(function (id) {
-      if (waMediaUrls[id]) { applyWaMedia(id, waMediaUrls[id]); return; }
-      if (waMediaLoading[id]) return;
-      waMediaLoading[id] = true;
-      var headers = {};
-      var token = getToken();
-      if (token) headers['Authorization'] = 'Bearer ' + token;
-      fetch(API_BASE + '/api/wa-media/' + encodeURIComponent(id), { headers: headers })
-        .then(function (res) {
-          if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
-          if (!res.ok) throw new Error('media ' + res.status);
-          return res.blob();
-        })
-        .then(function (blob) {
-          waMediaUrls[id] = URL.createObjectURL(blob);
-          applyWaMedia(id, waMediaUrls[id]);
-        })
+      ensureWaMediaUrl(id).then(function (url) { applyWaMedia(id, url); })
         .catch(function () {
           document.querySelectorAll('[data-wa-media="' + id + '"]').forEach(function (el) {
             var note = document.createElement('div');
@@ -769,10 +780,82 @@
             note.textContent = 'Media load nahi hua.';
             if (el.parentNode) el.parentNode.replaceChild(note, el);
           });
-        })
-        .then(function () { delete waMediaLoading[id]; });
+        });
     });
   }
+
+  function findThreadMsg(id) {
+    var found = null;
+    (state.threadMessages || []).forEach(function (m) { if (Number(m.id) === Number(id)) found = m; });
+    return found;
+  }
+
+  // Jis media ka download webhook par fail ho gaya tha, Meta se ab
+  // mangwayein (worker graph_media_id se lata hai). Kamyab ho to message
+  // update karke chat dobara render — file phir aam media jaisi khulti hai.
+  async function fetchMissingWaMedia(m) {
+    var res = await api('/api/wa-media-fetch', { method: 'POST', body: { messageId: m.id } });
+    if (!res || !res.mediaId) throw new Error('File nahi mili.');
+    m.mediaId = res.mediaId;
+    if (res.mediaMime) m.mediaMime = res.mediaMime;
+    if (res.mediaName) m.mediaName = res.mediaName;
+    renderInbox();
+    return res.mediaId;
+  }
+
+  function waMediaFilename(m) {
+    if (m.mediaName) return m.mediaName;
+    var ext = { image: 'jpg', video: 'mp4', audio: 'ogg', sticker: 'webp', document: 'pdf' }[m.type] || 'bin';
+    return (m.type || 'media') + '-' + m.id + '.' + ext;
+  }
+
+  // Media kholein ya download karein. Save na hua ho to pehle Meta se
+  // mangwayein. Popup blocker se bachne ke liye khali window pehle kholte
+  // hain, URL milne par usi mein file lagti hai.
+  async function openOrDownloadWaMedia(m, download) {
+    var win = download ? null : window.open('', '_blank');
+    try {
+      var mediaId = m.mediaId || await fetchMissingWaMedia(m);
+      var url = await ensureWaMediaUrl(mediaId);
+      if (download) {
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = waMediaFilename(m);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        toast('Download shuru ho gaya.');
+      } else if (win) {
+        win.location.href = url;
+      } else {
+        window.open(url, '_blank');
+      }
+    } catch (e) {
+      if (win) win.close();
+      if (e.message !== 'unauthorized') toast(e.message || 'File nahi khul saki.');
+    }
+  }
+
+  async function copyWaText(text, okMsg) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      toast(okMsg || 'Copy ho gaya.');
+    } catch (e) {
+      toast('Copy nahi ho saka.');
+    }
+  }
+
 
   // Location professional card (Ali, 23 Dec 2026: location par tasveer/
   // map preview bhi aaye, pura WhatsApp jaisa). Upar map jaisi tasveer
@@ -878,14 +961,22 @@
           '<audio class="wa-audio" data-wa-media="' + m.mediaId + '" controls preload="metadata"' +
           (cached ? ' src="' + cached + '"' : '') + '></audio>';
       } else if (m.mediaId && m.type === 'document') {
+        // Document par tap = document khule (Ali, 24 Dec 2026).
+        // Download menu (chevron/long-press) se hota hai.
         var fname = m.mediaName || body || 'Document';
-        html += '<a class="wa-doc" data-wa-media="' + m.mediaId + '" download="' + esc(fname) + '"' +
+        html += '<a class="wa-doc" data-wa-media="' + m.mediaId + '" target="_blank" rel="noopener"' +
           (cached ? ' href="' + cached + '"' : '') + '>📄 ' + esc(fname) +
-          '<span>Download karein</span></a>';
+          '<span>Tap karke kholein</span></a>';
+      } else if (m.graphMediaId && m.direction === 'in') {
+        // File save nahi hui thi magar Meta id maujood hai — tap par
+        // worker Meta se la kar khol dega.
+        var fname2 = m.mediaName || media;
+        html += '<button class="wa-doc wa-doc-btn" data-wa-fetch-msg="' + m.id + '" type="button">' +
+          esc(fname2) + '<span>Tap karke kholein</span></button>';
       } else {
         html += '<div class="wa-media">' + esc(media) + '</div>';
         if (m.direction === 'in') {
-          html += '<div class="wa-media-note">Purana media hai — file us waqt save nahi hui thi.</div>';
+          html += '<div class="wa-media-note">Ye file save nahi hui thi — client se dobara mangwa lein.</div>';
         }
       }
       var caption = body.replace(/\[(image|video|audio|document|sticker)\]/g, '').trim();
@@ -924,20 +1015,52 @@
     return true;
   }
 
-  // Bubble ka menu (Delete) bubble ke paas kholein.
+  // Bubble ka menu bubble ke paas kholein. Options wohi jo us message
+  // ke liye zaroori hon (Ali, 24 Dec 2026): text par Copy, media par
+  // Kholein + Download, location par Link copy, Delete hamesha.
+  function waMsgMenuItems(m) {
+    var items = [];
+    var mediaTypes = { image: 1, video: 1, audio: 1, document: 1, sticker: 1 };
+    var body = String(m.body || '');
+    var caption = body.replace(/\[(image|video|audio|document|sticker)\]/g, '').trim();
+    if (mediaTypes[m.type]) {
+      if (m.mediaId || m.graphMediaId) {
+        items.push({ action: 'open', icon: WA_ICON.open, label: 'Kholein' });
+        items.push({ action: 'download', icon: WA_ICON.download, label: 'Download karein' });
+      }
+      if (caption && caption !== (m.mediaName || '')) {
+        items.push({ action: 'copy', icon: WA_ICON.copy, label: 'Copy karein' });
+      }
+    } else if (m.type === 'location' || /google\.com\/maps/.test(body)) {
+      items.push({ action: 'copy-link', icon: WA_ICON.copy, label: 'Link copy karein' });
+    } else if (caption) {
+      items.push({ action: 'copy', icon: WA_ICON.copy, label: 'Copy karein' });
+    }
+    items.push({ action: 'delete', icon: WA_ICON.trash, label: 'Delete', danger: true });
+    return items;
+  }
+
   function openWaMsgMenu(id, anchorEl) {
     var menu = $('wa-msg-menu');
     if (!menu) return;
+    var m = findThreadMsg(id);
+    if (!m) return;
     state.inboxMsgMenuId = id;
+    menu.innerHTML = waMsgMenuItems(m).map(function (it) {
+      return '<button class="wa-msg-menu-item' + (it.danger ? ' wa-msg-menu-danger' : '') +
+        '" data-wa-msg-action="' + it.action + '" type="button">' +
+        '<span class="wa-msg-menu-icon">' + it.icon + '</span>' + esc(it.label) + '</button>';
+    }).join('');
     menu.hidden = false;
-    var r = anchorEl ? anchorEl.getBoundingClientRect() : { right: 16, bottom: 16, left: 16 };
-    var w = menu.offsetWidth || 180, h = menu.offsetHeight || 52;
+    var r = anchorEl ? anchorEl.getBoundingClientRect() : { right: 16, bottom: 16, left: 16, top: 16 };
+    var w = menu.offsetWidth || 190, h = menu.offsetHeight || 52;
     var x = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
     var y = r.bottom + 4;
     if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 4);
     menu.style.left = x + 'px';
     menu.style.top = y + 'px';
   }
+
 
   function closeWaMsgMenu() {
     var menu = $('wa-msg-menu');
@@ -1069,10 +1192,9 @@
         '</div>';
     });
     html += '</div>';
-    // Aik message ka menu (Delete). Screen par bubble ke paas khulta hai.
-    html += '<div id="wa-msg-menu" class="wa-msg-menu" hidden>' +
-      '<button class="wa-msg-menu-item" data-wa-msg-delete type="button">' +
-      '<span class="wa-msg-menu-icon">' + WA_ICON.trash + '</span>Delete</button></div>';
+    // Aik message ka menu — options message ke hisaab se bante hain
+    // (Copy / Kholein / Download / Delete), openWaMsgMenu bharta hai.
+    html += '<div id="wa-msg-menu" class="wa-msg-menu" hidden></div>';
 
     // Composer: attach + likhein + mic/send (WhatsApp jaisa). Khali box
     // par mic dikhta hai (voice message), likhte hi send button aa jata hai.
@@ -1922,12 +2044,36 @@
         else openWaMsgMenu(mid, msgMenuBtn.closest('.wa-bubble') || msgMenuBtn);
         return;
       }
-      if (ev.target.closest('[data-wa-msg-delete]')) {
-        var delId = state.inboxMsgMenuId;
+      var fetchBtn = ev.target.closest('[data-wa-fetch-msg]');
+      if (fetchBtn) {
+        var fm = findThreadMsg(parseInt(fetchBtn.dataset.waFetchMsg, 10));
+        if (fm) openOrDownloadWaMedia(fm, false);
+        return;
+      }
+      var menuActionBtn = ev.target.closest('[data-wa-msg-action]');
+      if (menuActionBtn) {
+        var action = menuActionBtn.dataset.waMsgAction;
+        var actMsg = findThreadMsg(state.inboxMsgMenuId);
         closeWaMsgMenu();
-        if (delId) {
-          try { await deleteWaMessages([delId]); }
+        if (!actMsg) return;
+        if (action === 'delete') {
+          try { await deleteWaMessages([actMsg.id]); }
           catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        } else if (action === 'open') {
+          openOrDownloadWaMedia(actMsg, false);
+        } else if (action === 'download') {
+          openOrDownloadWaMedia(actMsg, true);
+        } else if (action === 'copy') {
+          var copyBody = String(actMsg.body || '')
+            .replace(/\[(image|video|audio|document|sticker)\]/g, '').trim();
+          copyWaText(copyBody || String(actMsg.body || ''));
+        } else if (action === 'copy-link') {
+          var linkMatch = String(actMsg.body || '').match(/https?:\/\/\S+/);
+          var coords = String(actMsg.body || '').match(/\((-?[\d.]+),\s*(-?[\d.]+)\)/);
+          var link = linkMatch ? linkMatch[0]
+            : coords ? 'https://www.google.com/maps/search/?api=1&query=' + coords[1] + ',' + coords[2]
+            : String(actMsg.body || '');
+          copyWaText(link, 'Link copy ho gaya.');
         }
         return;
       }
