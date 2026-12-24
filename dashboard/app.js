@@ -16,7 +16,7 @@
   var TOKEN_KEY = 'mi-dashboard-token';
 
   var state = { me: null, srs: [], clients: [], history: [], messages: [], conversations: [],
-    threadMessages: [], threadMeta: null, threadHasMore: false, inboxSearch: '', dashboard: null, tab: 'aaj' };
+    threadMessages: [], threadMeta: null, threadHasMore: false, inboxSearch: '', inboxFilter: 'all', dashboard: null, tab: 'aaj' };
   // state.me = { role: 'admin'|'sr', srId, srName, srPhone } — set at login.
 
   // ---------- pure helpers (also unit-tested in Node) ----------------------
@@ -285,6 +285,7 @@
       var hadNew = checkNewIncoming(convs);
       state.conversations = convs;
       state.messages = convs;
+      cacheSave('conversations', convs);
       var threadChanged = false;
       if (state.openThread) threadChanged = await refreshOpenThread();
       // Jawab likhte / select karte waqt screen dobara na banayein,
@@ -297,23 +298,54 @@
   function startInboxPolling() {
     if (inboxPollTimer) return;
     pollInbox();
-    inboxPollTimer = setInterval(pollInbox, 15000);
+    inboxPollTimer = setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      pollInbox();
+    }, 10000);
+    window.addEventListener('online', pollInbox);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') pollInbox();
+    });
   }
 
   // ---------- API -----------------------------------------------------------
 
   function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
 
+  // Network hichki par khud dobara koshish (Ali, 24 Dec 2026): 'Failed
+  // to fetch' dikhna hi nahi chahiye. GET 4 koshish, login/POST 2
+  // (message dobara bhejne ka khatra na ho is liye send par retry nahi).
+  function sleepMs(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function fetchRetry(url, opts, tries) {
+    var lastErr = null;
+    for (var i = 0; i < tries; i++) {
+      try {
+        var ctl = ('AbortController' in window) ? new AbortController() : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+        var o = Object.assign({}, opts, ctl ? { signal: ctl.signal } : {});
+        var res = await fetch(url, o);
+        if (timer) clearTimeout(timer);
+        if (res.status >= 502 && i < tries - 1) { await sleepMs(1000 * Math.pow(2, i)); continue; }
+        return res;
+      } catch (e) {
+        lastErr = e;
+        if (i < tries - 1) await sleepMs(1000 * Math.pow(2, i));
+      }
+    }
+    throw lastErr || new Error('Network masla hai — thodi dair baad dobara koshish karein.');
+  }
+
   async function api(path, options) {
     options = options || {};
     var headers = { 'Content-Type': 'application/json' };
     var token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
-    var res = await fetch(API_BASE + path, {
-      method: options.method || 'GET',
+    var method = options.method || 'GET';
+    var res = await fetchRetry(API_BASE + path, {
+      method: method,
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
-    });
+    }, method === 'GET' ? 4 : 1);
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -321,11 +353,11 @@
   }
 
   async function apiLogin(code) {
-    var res = await fetch(API_BASE + '/api/login', {
+    var res = await fetchRetry(API_BASE + '/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: code }),
-    });
+    }, 3);
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Login failed (' + res.status + ')'));
     return data;
@@ -490,13 +522,34 @@
 
   // ---------- data loading --------------------------------------------------
 
+  // Cache-first (Ali, 24 Dec 2026): app khulte hi purana data foran
+  // nazar aaye, fresh data peeche se aa kar update ho jaye — rukna nahi.
+  function cacheSave(key, val) {
+    try { localStorage.setItem('mi-cache-' + key, JSON.stringify(val)); } catch (e) {}
+  }
+  function cacheLoad(key) {
+    try { return JSON.parse(localStorage.getItem('mi-cache-' + key) || 'null'); } catch (e) { return null; }
+  }
+
   async function loadAll() {
+    var cachedDash = cacheLoad('dashboard'), cachedClients = cacheLoad('clients');
+    var cachedConvs = cacheLoad('conversations');
+    if (cachedDash && cachedClients) {
+      state.dashboard = cachedDash;
+      state.me = cachedDash.me || state.me;
+      state.srs = cachedDash.srs || [];
+      state.clients = cachedClients;
+      if (cachedConvs) { state.conversations = cachedConvs; state.messages = cachedConvs; }
+      try { fillSrSelects(); applyRoleUI(); render(); } catch (e) {}
+    }
     var dash = await api('/api/dashboard');
     state.dashboard = dash;
     state.me = dash.me || null;
     state.srs = dash.srs;
+    cacheSave('dashboard', dash);
     var cl = await api('/api/clients');
     state.clients = cl.clients;
+    cacheSave('clients', cl.clients);
     fillSrSelects();
     applyRoleUI();
     render();
@@ -537,6 +590,7 @@
     var d = await api('/api/wa-messages');
     state.conversations = d.conversations || d.messages || [];
     state.messages = state.conversations;
+    cacheSave('conversations', state.conversations);
     checkNewIncoming(state.conversations);
     if (state.openThread) await refreshOpenThread();
     renderInbox();
@@ -550,7 +604,7 @@
     state.threadMessages.forEach(function (m) { byId[m.id] = m; });
     var changed = false;
     (incoming || []).forEach(function (m) {
-      if (!byId[m.id]) changed = true;
+      if (!byId[m.id] || byId[m.id].status !== m.status || byId[m.id].body !== m.body) changed = true;
       byId[m.id] = m;
     });
     state.threadMessages = waSortAsc(Object.keys(byId).map(function (k) { return byId[k]; }));
@@ -579,13 +633,16 @@
       return true;
     }
     var newest = state.threadMessages[state.threadMessages.length - 1].id;
-    if (conv && Number(conv.id) <= Number(newest)) return false;
-    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) +
-      '&afterId=' + encodeURIComponent(newest) + '&limit=200');
+    // Aakhri 30 message dobara laayein: naye message ke saath purane
+    // bheje hue message ka tick status (grey -> blue) bhi update ho
+    // jata hai, warna blue tick chat band karke kholne par hi dikhta.
+    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=30');
     if (state.openThread !== waId) return false;
     if (d.meta) state.threadMeta = d.meta;
     var changed = mergeThreadMessages(d.messages || []);
-    if (changed) state.inboxScrollBottom = true;
+    var hasNewer = state.threadMessages.length &&
+      Number(state.threadMessages[state.threadMessages.length - 1].id) > Number(newest);
+    if (hasNewer) state.inboxScrollBottom = true;
     return changed;
   }
 
@@ -705,6 +762,16 @@
       if (d) return d;
       return String(a.createdAt || '') < String(b.createdAt || '') ? -1 : 1;
     });
+  }
+
+  // Tick ke rang (Ali, 24 Dec 2026): blue sirf tab jab client ne
+  // message parh liya ho (status 'read'). Delivered/sent par grey,
+  // fail par laal nishan. Purane message (status nahi) grey.
+  function waTicks(m) {
+    if (m.status === 'read') return '<span class="wa-ticks wa-ticks-read">✓✓</span>';
+    if (m.status === 'failed') return '<span class="wa-ticks wa-ticks-failed">!</span>';
+    if (m.status === 'sent') return '<span class="wa-ticks">✓</span>';
+    return '<span class="wa-ticks">✓✓</span>';
   }
 
   function waPreview(m) {
@@ -1089,18 +1156,36 @@
       // Tamam chats, koi limit nahi — purani chat bhi list mein rehti
       // hai. Oopar search hai taake purani chat foran mil jaye.
       var q = String(state.inboxSearch || '').trim().toLowerCase();
+      var filter = state.inboxFilter || 'all';
+      var totalUnread = 0;
+      state.conversations.forEach(function (c) { totalUnread += Number(c.unreadCount || 0); });
+      // Naya message wali chat sab se oopar (aakhri message id desc).
       var order = state.conversations.slice()
         .sort(function (a, b) { return Number(b.id || 0) - Number(a.id || 0); })
         .filter(function (last) {
+          if (filter === 'unread' && !Number(last.unreadCount || 0)) return false;
+          if (filter === 'read' && Number(last.unreadCount || 0)) return false;
           if (!q) return true;
           var hay = ((last.clientName || '') + ' ' + (last.name || '') + ' ' + last.waId +
             ' ' + waPreview(last)).toLowerCase();
           return hay.indexOf(q) !== -1;
         })
         .map(function (last) { return { waId: last.waId, last: last }; });
-      el.innerHTML = '<div class="wa-search"><input id="inbox-search" type="search" ' +
+      var tabBtn = function (key, label) {
+        return '<button type="button" class="wa-filter-tab' + (filter === key ? ' active' : '') +
+          '" data-inbox-filter="' + key + '">' + label + '</button>';
+      };
+      el.innerHTML = '<div class="wa-filter-tabs">' +
+        tabBtn('all', 'Sab') +
+        tabBtn('unread', 'Unread' + (totalUnread ? ' <span class="wa-unread-badge">' +
+          (totalUnread > 99 ? '99+' : totalUnread) + '</span>' : '')) +
+        tabBtn('read', 'Read') + '</div>' +
+        '<div class="wa-search"><input id="inbox-search" type="search" ' +
         'placeholder="Chat dhoondein — naam ya number likhein" value="' + esc(state.inboxSearch || '') + '"></div>' +
-        (order.length ? '' : '<p class="empty">Is naam/number ki koi chat nahi mili.</p>') +
+        (order.length ? '' : '<p class="empty">' +
+          (filter === 'unread' ? 'Koi unread chat nahi hai — sab parha hua hai.' :
+           filter === 'read' ? 'Koi read chat nahi mili.' :
+           'Is naam/number ki koi chat nahi mili.') + '</p>') +
         '<div class="wa-list">' + order.map(function (t) {
         var waId = t.waId, last = t.last;
         var name = last.clientName || last.name || waId;
@@ -1111,10 +1196,15 @@
           else sub = 'Naya number';
           if (last.interested) sub += ' • Interested';
         }
-        return '<div class="wa-contact" data-thread="' + esc(waId) + '">' + waAvatar(name, waId) +
+        var unread = Number(last.unreadCount || 0);
+        return '<div class="wa-contact' + (unread ? ' wa-contact-unread' : '') +
+          '" data-thread="' + esc(waId) + '">' + waAvatar(name, waId) +
           '<div class="wa-contact-main"><div class="wa-contact-top"><b>' + esc(name) + '</b>' +
+          (last.blocked ? '<span class="wa-blocked-tag">Blocked</span>' : '') +
           '<time>' + esc(waListTime(last.createdAt)) + '</time></div>' +
-          '<div class="wa-contact-preview">' + esc(waPreview(last)) + '</div>' +
+          '<div class="wa-contact-row"><div class="wa-contact-preview">' + esc(waPreview(last)) + '</div>' +
+          (unread ? '<span class="wa-unread-badge">' + (unread > 99 ? '99+' : unread) + '</span>' : '') +
+          '</div>' +
           (sub ? '<div class="wa-contact-sub">' + esc(sub) + '</div>' : '') +
           '</div></div>';
       }).join('') + '</div>';
@@ -1132,8 +1222,16 @@
       '<button class="wa-back" id="inbox-back" type="button" aria-label="Wapas">' + WA_ICON.back + '</button>' +
       waAvatar(name, state.openThread) +
       '<div class="wa-chat-title"><b>' + esc(name) + '</b><span>' + esc(state.openThread) + '</span></div>' +
+      (meta.blocked ? '<span class="wa-blocked-tag">Blocked</span>' : '') +
+      '<button class="btn btn-small wa-head-btn" id="inbox-block-toggle" type="button">' +
+      (meta.blocked ? 'Unblock' : 'Block') + '</button>' +
+      '<button class="btn btn-small wa-head-btn wa-head-danger" id="inbox-chat-delete" type="button">Chat delete</button>' +
       '<button class="btn btn-small wa-head-btn" id="inbox-select-toggle" type="button">' +
-      (selectMode ? 'Cancel' : 'Select') + '</button></div>';
+      (selectMode ? 'Cancel' : 'Select') + '</button></div>' +
+      (meta.blocked
+        ? '<div class="wa-blocked-banner">Ye client blocked hai — is ke message par auto-reply nahi jayega, ' +
+          'aur aap bhi message nahi bhej sakte. Bhejna ho to pehle Unblock karein.</div>'
+        : '');
 
     // Admin-only assign controls (SR ko kabhi nahi dikhte)
     if (!isSr()) {
@@ -1187,7 +1285,7 @@
           '" type="button" aria-label="Message options" title="Message options">' + WA_ICON.chevron + '</button>') +
         waBubbleBody(m) +
         '<span class="wa-time">' + esc(waClock(m.createdAt)) +
-        (out ? ' <span class="wa-ticks">✓✓</span>' : '') + '</span></div>' +
+        (out ? ' ' + waTicks(m) : '') + '</span></div>' +
         (selectMode ? '<button class="btn btn-small wa-del-one" data-inbox-delete="' + m.id + '" type="button">Delete</button>' : '') +
         '</div>';
     });
@@ -1779,6 +1877,25 @@
     renderTeam();
   }
 
+  // Android app ka back button (Ali, 24 Dec 2026): chat khuli ho to
+  // list par wapas, doosri tab par ho to Aaj par, warna false (app
+  // minimize hoga, band nahi).
+  window.__miHandleBack = function () {
+    if (state.openThread) {
+      state.openThread = null;
+      state.inboxSelectMode = false;
+      state.inboxDraft = '';
+      state.inboxFile = null;
+      state.threadMessages = [];
+      state.threadMeta = null;
+      state.threadHasMore = false;
+      renderInbox();
+      return true;
+    }
+    if (state.tab !== 'aaj') { switchTab('aaj'); return true; }
+    return false;
+  };
+
   function switchTab(name) {
     // SRs have no SR Team tab — never let them open it.
     if (name === 'team' && isSr()) name = 'aaj';
@@ -2165,6 +2282,39 @@
       var yb = ev.target.closest('[data-year]');
       if (yb) { state.yearFilter = yb.dataset.year; document.querySelector('[data-tab="clients"]') && document.querySelector('[data-tab="clients"]').click(); renderClients(); return; }
       if (ev.target.closest('#inbox-load-older')) { loadOlderThread(); return; }
+      var filterTab = ev.target.closest('[data-inbox-filter]');
+      if (filterTab) { state.inboxFilter = filterTab.dataset.inboxFilter; renderInbox(); return; }
+      if (ev.target.closest('#inbox-block-toggle')) {
+        var metaB = state.threadMeta || {};
+        var willBlock = !metaB.blocked;
+        var sawalB = willBlock
+          ? 'Is client ko block kar dun? Is ke message par auto-reply nahi jayega aur aap bhi message nahi bhej sakenge.'
+          : 'Is client ko unblock kar dun? Auto-reply aur message dobara chal jayenge.';
+        if (!confirm(sawalB)) return;
+        try {
+          var blkRes = await api('/api/wa-block', { method: 'POST',
+            body: { waId: state.openThread, blocked: willBlock } });
+          toast(willBlock
+            ? (blkRes.metaBlocked
+                ? 'Client block ho gaya — WhatsApp par bhi block lag gaya hai.'
+                : 'Client dashboard mein block ho gaya — auto-reply band hai. (WhatsApp ka asal block nahi laga.)')
+            : 'Client unblock ho gaya.');
+          await loadInbox();
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
+      if (ev.target.closest('#inbox-chat-delete')) {
+        if (!confirm('Poori chat dashboard se delete kar dun? Client ke WhatsApp se kuch delete nahi hoga. Client dobara message kare to chat wapas aa jayegi.')) return;
+        try {
+          await api('/api/wa-conversation/delete', { method: 'POST', body: { waId: state.openThread } });
+          state.openThread = null;
+          state.threadMessages = [];
+          state.threadMeta = null;
+          toast('Chat delete ho gayi.');
+          await loadInbox();
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
       var thread = ev.target.closest('[data-thread]');
       if (thread) {
         state.openThread = thread.dataset.thread;
@@ -2175,7 +2325,7 @@
         state.threadHasMore = false;
         state.threadMeta = null;
         state.conversations.forEach(function (c) {
-          if (c.waId === state.openThread) state.threadMeta = c;
+          if (c.waId === state.openThread) { state.threadMeta = c; c.unreadCount = 0; }
         });
         state.inboxScrollBottom = true;
         renderInbox();

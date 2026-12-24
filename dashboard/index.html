@@ -26,9 +26,9 @@
 .wa-chat{border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.15);display:flex;flex-direction:column}
 .wa-chat-head{background:#008069;color:#fff;display:flex;align-items:center;gap:10px;padding:8px 12px}
 .wa-chat-head .wa-avatar{width:40px;height:40px;font-size:15px;background:rgba(255,255,255,.25)!important}
-.wa-back{background:none;border:none;color:#fff;cursor:pointer;padding:6px;line-height:0;border-radius:50%}
+.wa-back{background:rgba(255,255,255,.15);border:none;color:#fff;cursor:pointer;padding:10px;line-height:0;border-radius:50%;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;flex:none}
 .wa-back:hover{background:rgba(255,255,255,.15)}
-.wa-back svg{width:22px;height:22px;display:block}
+.wa-back svg{width:26px;height:26px;display:block}
 .wa-chat-title{flex:1;min-width:0;display:flex;flex-direction:column}
 .wa-chat-title b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wa-chat-title span{font-size:12px;opacity:.85}
@@ -89,7 +89,23 @@
 .wa-media-note{font-size:12px;color:#667781;margin-top:2px}
 .wa-auto-tag{font-size:11px;color:#008069;font-weight:700;margin-bottom:2px}
 .wa-time{display:block;text-align:right;font-size:11px;color:#667781;margin-top:2px}
-.wa-ticks{color:#53bdeb;font-weight:700}
+.wa-ticks{color:#8696a0;font-weight:700}
+.wa-ticks-read{color:#53bdeb}
+.wa-ticks-failed{color:#d32f2f}
+/* Unread/Read filter + badge + block (v30i, Ali 24 Dec 2026) */
+.wa-filter-tabs{display:flex;gap:8px;margin-bottom:10px}
+.wa-filter-tab{border:1px solid #d1d7db;background:#fff;border-radius:18px;padding:7px 16px;font-size:14px;cursor:pointer;color:#111b21;display:inline-flex;align-items:center;gap:6px}
+.wa-filter-tab.active{background:#008069;border-color:#008069;color:#fff;font-weight:700}
+.wa-unread-badge{background:#25d366;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;box-sizing:border-box}
+.wa-filter-tab.active .wa-unread-badge{background:#fff;color:#008069}
+.wa-contact-row{display:flex;align-items:center;gap:8px}
+.wa-contact-row .wa-contact-preview{flex:1;min-width:0}
+.wa-contact-unread .wa-contact-preview{color:#111b21;font-weight:600}
+.wa-contact-unread .wa-contact-top time{color:#00a884;font-weight:700}
+.wa-blocked-tag{background:#d32f2f;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;flex:0 0 auto}
+.wa-blocked-banner{background:#fdecea;color:#7a1f1f;padding:9px 14px;font-size:13px;text-align:center}
+.wa-head-danger{color:#ffd7d7}
+.wa-chat-head{flex-wrap:wrap}
 .wa-check{width:18px;height:18px;flex:0 0 auto}
 .wa-del-one{flex:0 0 auto}
 .wa-composer{background:#f0f2f5;padding:8px 10px 6px}
@@ -258,6 +274,6 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=14"></script>
-<script src="app.js?v=30h"></script>
+<script src="app.js?v=30j"></script>
 </body>
 </html>
