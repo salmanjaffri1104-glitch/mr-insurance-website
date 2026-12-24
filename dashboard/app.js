@@ -2469,18 +2469,55 @@
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault(); deferredInstall = e;
   });
+  // Latest app version — nayi APK aaye to yahan badlein. App ke andar
+  // version nazar aata hai; purani app ho to "App update karein"
+  // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
+  var LATEST_APP_VERSION = '1.7';
+  function appVersion() {
+    try {
+      if (window.MrInsuranceApp && window.MrInsuranceApp.getVersion) {
+        return String(window.MrInsuranceApp.getVersion());
+      }
+    } catch (e) {}
+    return null; // app nahi, ya purani app (version wala bridge nahi)
+  }
   function appAlreadyInstalled() {
     return !!window.MrInsuranceApp ||
       (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
       window.navigator.standalone === true;
   }
   function updateInstallButtons() {
-    var hide = appAlreadyInstalled();
+    var inApp = !!window.MrInsuranceApp;
+    var ver = appVersion();
+    var outdated = inApp && (!ver || parseFloat(ver) < parseFloat(LATEST_APP_VERSION));
     ['install-btn', 'install-btn-login'].forEach(function (id) {
-      var b = $(id); if (b) b.hidden = hide;
+      var b = $(id); if (!b) return;
+      if (outdated) {
+        b.hidden = false;
+        b.textContent = 'App update karein (nayi v' + LATEST_APP_VERSION + ')';
+      } else {
+        b.hidden = appAlreadyInstalled();
+        b.textContent = 'App install karein';
+      }
+    });
+    ['app-version', 'app-version-login'].forEach(function (id) {
+      var el = $(id); if (!el) return;
+      if (inApp) {
+        el.hidden = false;
+        el.textContent = outdated
+          ? 'App purani hai' + (ver ? ' (v' + ver + ')' : '') + ' — update karein, awaz theek ho jayegi'
+          : 'App v' + ver + ' — latest hai ✓';
+      } else { el.hidden = true; }
     });
   }
   async function installApp() {
+    // App ke andar purani version: nayi APK download karwao.
+    if (window.MrInsuranceApp && (!appVersion() || parseFloat(appVersion()) < parseFloat(LATEST_APP_VERSION))) {
+      if (window.MrInsuranceApp.openUpdate) { window.MrInsuranceApp.openUpdate(); }
+      else { window.location.href = 'Mr-Insurance-Dashboard.apk'; }
+      toast('Nayi app download ho rahi hai — download ke baad file par tap karke Install/Update karein.');
+      return;
+    }
     if (deferredInstall) {
       deferredInstall.prompt();
       try { await deferredInstall.userChoice; } catch (e) {}
