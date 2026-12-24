@@ -15,7 +15,8 @@
   var OWNER_PHONE = '0336-3598210'; // shown in every message so clients call back here
   var TOKEN_KEY = 'mi-dashboard-token';
 
-  var state = { me: null, srs: [], clients: [], history: [], messages: [], dashboard: null, tab: 'aaj' };
+  var state = { me: null, srs: [], clients: [], history: [], messages: [], conversations: [],
+    threadMessages: [], threadMeta: null, threadHasMore: false, inboxSearch: '', dashboard: null, tab: 'aaj' };
   // state.me = { role: 'admin'|'sr', srId, srName, srPhone } — set at login.
 
   // ---------- pure helpers (also unit-tested in Node) ----------------------
@@ -230,17 +231,23 @@
 
   // Returns true jab waqai naya incoming message aya ho.
   function checkNewIncoming(messages) {
+    // List ab conversations ki hai: har chat ke saath us ke aakhri
+    // incoming message ki id (lastIncomingId) aati hai, taake auto-
+    // jawab ke peeche chhupa naya message bhi pakra jaye.
     var fresh = [];
     var isNewClient = false;
+    function incomingId(m) {
+      return Number(m.lastIncomingId || (m.direction === 'in' ? m.id : 0)) || 0;
+    }
     (messages || []).forEach(function (m) {
-      if (m.direction === 'in' && Number(m.id) > maxSeenIncomingId && inboxBaselineDone) {
+      if (incomingId(m) > maxSeenIncomingId && inboxBaselineDone) {
         fresh.push(m);
         if (!knownWaIds[m.waId]) isNewClient = true;
       }
     });
     (messages || []).forEach(function (m) {
       if (m.waId) knownWaIds[m.waId] = true;
-      if (m.direction === 'in' && Number(m.id) > maxSeenIncomingId) maxSeenIncomingId = Number(m.id);
+      if (incomingId(m) > maxSeenIncomingId) maxSeenIncomingId = incomingId(m);
     });
     if (!inboxBaselineDone) { inboxBaselineDone = true; return false; }
     if (!fresh.length) return false;
@@ -274,12 +281,15 @@
     inboxPollBusy = true;
     try {
       var d = await api('/api/wa-messages');
-      var msgs = d.messages || [];
-      var hadNew = checkNewIncoming(msgs);
-      state.messages = msgs;
+      var convs = d.conversations || d.messages || [];
+      var hadNew = checkNewIncoming(convs);
+      state.conversations = convs;
+      state.messages = convs;
+      var threadChanged = false;
+      if (state.openThread) threadChanged = await refreshOpenThread();
       // Jawab likhte / select karte waqt screen dobara na banayein,
       // warna likha hua jawab ur jayega. Awaz phir bhi bajegi.
-      if (hadNew && state.tab === 'inbox' && !userBusyInInbox()) renderInbox();
+      if ((hadNew || threadChanged) && state.tab === 'inbox' && !userBusyInInbox()) renderInbox();
     } catch (e) { /* network hichki par khamoshi — agla check 15s baad */ }
     inboxPollBusy = false;
   }
@@ -525,9 +535,81 @@
 
   async function loadInbox() {
     var d = await api('/api/wa-messages');
-    state.messages = d.messages || [];
-    checkNewIncoming(state.messages);
+    state.conversations = d.conversations || d.messages || [];
+    state.messages = state.conversations;
+    checkNewIncoming(state.conversations);
+    if (state.openThread) await refreshOpenThread();
     renderInbox();
+  }
+
+  // Chat ki history page-page aati hai (aakhri 100 pehle, purane
+  // "Purane message" button se) — kul koi limit nahi, purani chat
+  // kabhi ghayab nahi hogi (Ali, 24 Dec 2026).
+  function mergeThreadMessages(incoming) {
+    var byId = {};
+    state.threadMessages.forEach(function (m) { byId[m.id] = m; });
+    var changed = false;
+    (incoming || []).forEach(function (m) {
+      if (!byId[m.id]) changed = true;
+      byId[m.id] = m;
+    });
+    state.threadMessages = waSortAsc(Object.keys(byId).map(function (k) { return byId[k]; }));
+    return changed;
+  }
+
+  async function loadThread(waId) {
+    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=100');
+    if (state.openThread !== waId) return;
+    state.threadMessages = waSortAsc(d.messages || []);
+    state.threadHasMore = !!d.hasMore;
+    if (d.meta) state.threadMeta = d.meta;
+    state.inboxScrollBottom = true;
+    renderInbox();
+  }
+
+  // Khuli chat mein naye message laayein (poll / jawab bhejne ke baad).
+  async function refreshOpenThread() {
+    var waId = state.openThread;
+    if (!waId) return false;
+    var conv = null;
+    state.conversations.forEach(function (c) { if (c.waId === waId) conv = c; });
+    if (conv) state.threadMeta = conv;
+    if (!state.threadMessages.length) {
+      await loadThread(waId);
+      return true;
+    }
+    var newest = state.threadMessages[state.threadMessages.length - 1].id;
+    if (conv && Number(conv.id) <= Number(newest)) return false;
+    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) +
+      '&afterId=' + encodeURIComponent(newest) + '&limit=200');
+    if (state.openThread !== waId) return false;
+    if (d.meta) state.threadMeta = d.meta;
+    var changed = mergeThreadMessages(d.messages || []);
+    if (changed) state.inboxScrollBottom = true;
+    return changed;
+  }
+
+  async function loadOlderThread() {
+    var waId = state.openThread;
+    if (!waId || !state.threadMessages.length || state.threadLoadingOlder) return;
+    state.threadLoadingOlder = true;
+    var box = $('wa-messages');
+    var oldHeight = box ? box.scrollHeight : 0;
+    var oldTop = box ? box.scrollTop : 0;
+    try {
+      var oldest = state.threadMessages[0].id;
+      var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) +
+        '&beforeId=' + encodeURIComponent(oldest) + '&limit=100');
+      if (state.openThread !== waId) return;
+      mergeThreadMessages(d.messages || []);
+      state.threadHasMore = !!d.hasMore;
+      renderInbox();
+      var nb = $('wa-messages');
+      if (nb) nb.scrollTop = oldTop + (nb.scrollHeight - oldHeight);
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast(e.message);
+    }
+    state.threadLoadingOlder = false;
   }
 
   // ---------- Inbox: WhatsApp-style chat (Ali, 23 Dec 2026) -----------------
@@ -835,9 +917,10 @@
     }
     var gone = {};
     ids.forEach(function (id) { gone[id] = true; });
-    state.messages = state.messages.filter(function (m) { return !gone[m.id]; });
+    state.threadMessages = state.threadMessages.filter(function (m) { return !gone[m.id]; });
     toast('Dashboard chat se delete ho gaya.');
     renderInbox();
+    loadInbox().catch(function () {});
     return true;
   }
 
@@ -869,7 +952,7 @@
 
   function renderInbox() {
     var el = $('list-inbox');
-    if (!state.messages.length && !state.openThread) {
+    if (!state.conversations.length && !state.openThread) {
       el.innerHTML = '<p class="empty">Abhi koi message nahi aya.</p>';
       return;
     }
@@ -880,18 +963,22 @@
     var nearBottom = !box || (box.scrollHeight - box.scrollTop - box.clientHeight < 120);
 
     if (!state.openThread) {
-      var threads = {};
-      state.messages.forEach(function (m) {
-        if (!threads[m.waId]) threads[m.waId] = [];
-        threads[m.waId].push(m);
-      });
-      // Har chat ka aakhri message = sab se bara id; list mein wo chat
-      // oopar jis ka aakhri message sab se naya hai (WhatsApp jaisa).
-      var order = Object.keys(threads).map(function (waId) {
-        var sorted = waSortAsc(threads[waId]);
-        return { waId: waId, last: sorted[sorted.length - 1] };
-      }).sort(function (a, b) { return Number(b.last.id || 0) - Number(a.last.id || 0); });
-      el.innerHTML = '<div class="wa-list">' + order.map(function (t) {
+      // Tamam chats, koi limit nahi — purani chat bhi list mein rehti
+      // hai. Oopar search hai taake purani chat foran mil jaye.
+      var q = String(state.inboxSearch || '').trim().toLowerCase();
+      var order = state.conversations.slice()
+        .sort(function (a, b) { return Number(b.id || 0) - Number(a.id || 0); })
+        .filter(function (last) {
+          if (!q) return true;
+          var hay = ((last.clientName || '') + ' ' + (last.name || '') + ' ' + last.waId +
+            ' ' + waPreview(last)).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        })
+        .map(function (last) { return { waId: last.waId, last: last }; });
+      el.innerHTML = '<div class="wa-search"><input id="inbox-search" type="search" ' +
+        'placeholder="Chat dhoondein — naam ya number likhein" value="' + esc(state.inboxSearch || '') + '"></div>' +
+        (order.length ? '' : '<p class="empty">Is naam/number ki koi chat nahi mili.</p>') +
+        '<div class="wa-list">' + order.map(function (t) {
         var waId = t.waId, last = t.last;
         var name = last.clientName || last.name || waId;
         var sub = '';
@@ -911,8 +998,8 @@
       return;
     }
 
-    var msgs = waSortAsc(state.messages.filter(function (m) { return m.waId === state.openThread; }));
-    var meta = threadMeta(msgs);
+    var msgs = waSortAsc(state.threadMessages);
+    var meta = state.threadMeta || threadMeta(msgs);
     var name = meta.clientName || meta.name || state.openThread;
     var selectMode = !!state.inboxSelectMode;
 
@@ -953,7 +1040,11 @@
 
     // Bubbles
     html += '<div class="wa-messages" id="wa-messages">';
-    if (!msgs.length) html += '<p class="empty">Is chat mein abhi koi message nahi hai.</p>';
+    if (state.threadHasMore) {
+      html += '<div class="wa-load-older"><button class="btn btn-small" id="inbox-load-older" type="button">' +
+        'Purane message dekhein</button></div>';
+    }
+    if (!msgs.length) html += '<p class="empty">Chat load ho rahi hai…</p>';
     var lastDay = '';
     msgs.forEach(function (m) {
       var day = waDayKey(m.createdAt);
@@ -1746,6 +1837,13 @@
       }
     });
     document.addEventListener('input', function (ev) {
+      if (ev.target && ev.target.id === 'inbox-search') {
+        state.inboxSearch = ev.target.value;
+        renderInbox();
+        var si = $('inbox-search');
+        if (si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); }
+        return;
+      }
       if (ev.target && ev.target.id === 'wa-composer-text') {
         state.inboxDraft = ev.target.value;
         autoGrowComposer();
@@ -1920,14 +2018,24 @@
       if (ev.target.id === 'year-back') { state.yearFilter = null; renderClients(); document.querySelector('[data-tab="aaj"]') && document.querySelector('[data-tab="aaj"]').click(); return; }
       var yb = ev.target.closest('[data-year]');
       if (yb) { state.yearFilter = yb.dataset.year; document.querySelector('[data-tab="clients"]') && document.querySelector('[data-tab="clients"]').click(); renderClients(); return; }
+      if (ev.target.closest('#inbox-load-older')) { loadOlderThread(); return; }
       var thread = ev.target.closest('[data-thread]');
       if (thread) {
         state.openThread = thread.dataset.thread;
         state.inboxSelectMode = false;
         state.inboxDraft = '';
         state.inboxFile = null;
+        state.threadMessages = [];
+        state.threadHasMore = false;
+        state.threadMeta = null;
+        state.conversations.forEach(function (c) {
+          if (c.waId === state.openThread) state.threadMeta = c;
+        });
         state.inboxScrollBottom = true;
         renderInbox();
+        loadThread(state.openThread).catch(function (e) {
+          if (e.message !== 'unauthorized') toast(e.message);
+        });
         return;
       }
       if (ev.target.closest('#inbox-back')) {
@@ -1935,6 +2043,9 @@
         state.inboxSelectMode = false;
         state.inboxDraft = '';
         state.inboxFile = null;
+        state.threadMessages = [];
+        state.threadMeta = null;
+        state.threadHasMore = false;
         renderInbox();
         return;
       }
