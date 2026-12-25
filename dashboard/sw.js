@@ -1,14 +1,36 @@
-// Mr Insurance Dashboard — service worker (v31p, 25 Dec 2026)
+// Mr Insurance Dashboard — service worker (v31q, 25 Dec 2026)
 // Kaam: (1) dashboard band ho tab bhi naye client message ki
-// notification, (2) page hamesha taaza network se, magar network
-// fail ho to cache se khul jaye — ERR_FAILED wala khali page kabhi
-// na aaye (Ali Chrome screenshot, 25 Dec 2026).
-var SHELL_CACHE = 'mi-dashboard-shell-v31p';
+// notification, (2) naya version seedha khule — har change ke baad
+// "Internet nahi mil raha" wala page na aaye (Ali, 25 Dec 2026).
+//
+// Asal wajah purani thi: har version par cache ka naam badal jata
+// tha, activate purani shell cache saaf kar deta tha, nayi cache
+// khali hoti thi — phir zara sa network jhatka aaye to offline
+// page aa jata tha. Ab cache ka naam HAMESHA aik hi hai, shell
+// install par pehle se save ho jati hai, network fail par 3 dafa
+// dobara koshish hoti hai, aur offline page khud har 3 second
+// baad dobara khulne ki koshish karta hai.
+var SHELL_CACHE = 'mi-dashboard-shell';
 
-self.addEventListener('install', function () { self.skipWaiting(); });
+self.addEventListener('install', function (event) {
+  self.skipWaiting();
+  // Shell pehle se cache mein rakh lo taake pehli navigation par
+  // bhi cache khali na ho.
+  event.waitUntil(
+    caches.open(SHELL_CACHE).then(function (c) {
+      return Promise.all([
+        fetch('/dashboard/', { cache: 'no-store', credentials: 'same-origin' })
+          .then(function (r) { if (r && r.ok) return c.put('/dashboard/', r); })
+          .catch(function () {}),
+        fetch('/dashboard/app.js?v=31q', { cache: 'no-store', credentials: 'same-origin' })
+          .then(function (r) { if (r && r.ok) return c.put('/dashboard/app.js', r); })
+          .catch(function () {})
+      ]);
+    }).catch(function () {})
+  );
+});
 self.addEventListener('activate', function (event) {
-  // Purani cache saaf, magar apni shell cache rehne do taake
-  // network fail par page cache se khul sake. Page nahi torta.
+  // Sirf purani version-wali cache saaf karo, shell cache kabhi nahi.
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
@@ -53,10 +75,22 @@ var OFFLINE_HTML = '<!doctype html><html lang="ur"><head><meta charset="utf-8">'
   '<h2>Internet nahi mil raha</h2>' +
   '<p>Dashboard khulne ke liye internet chahiye. Internet check karke dobara koshish karein.</p>' +
   '<button onclick="location.reload()" style="font-size:17px;padding:12px 28px;border:0;border-radius:24px;background:#c9a227;color:#0b3d2e;font-weight:bold">Dobara koshish karein</button>' +
+  '<script>setTimeout(function(){location.reload();},3000);<\/script>' +
   '</body></html>';
 
+// Network jhatka (connection reset / nayi file abhi phail rahi ho)
+// par foran offline page nahi — 3 dafa dobara koshish karo.
+function fetchRetry(url, tries) {
+  return fetch(url, { cache: 'no-store', credentials: 'same-origin' })
+    .catch(function (err) {
+      if (tries <= 1) throw err;
+      return new Promise(function (res) { setTimeout(res, 700); })
+        .then(function () { return fetchRetry(url, tries - 1); });
+    });
+}
+
 // Sirf dashboard ki apni GET files sambhalo. API, doosri website aur
-// POST waghera ko bilkul na chhero (purana SW sab rokta tha).
+// POST waghera ko bilkul na chhero.
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') return;
@@ -64,18 +98,16 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/dashboard/') !== 0 && url.pathname !== '/dashboard') return;
-  // app-version.json aur sw.js hamesha network se, cache fallback nahi
-  // (version check purana na ho). Network fail par browser khud sambhale.
   if (/\/(app-version\.json|sw\.js)$/.test(url.pathname)) return;
+  // APK download ko kabhi na roko.
+  if (/\.apk$/i.test(url.pathname)) return;
 
   var isPage = req.mode === 'navigate' ||
     /\/dashboard\/?$/.test(url.pathname) ||
     /\/dashboard\/index\.html$/.test(url.pathname);
 
   event.respondWith(
-    // Navigate request ko init ke saath fetch karna Chrome mein
-    // error deta hai, is liye hamesha URL se taaza fetch karo.
-    fetch(url.href, { cache: 'no-store', credentials: 'same-origin' })
+    fetchRetry(url.href, isPage ? 3 : 2)
       .then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
@@ -86,7 +118,7 @@ self.addEventListener('fetch', function (event) {
         return res;
       })
       .catch(function () {
-        // Network fail: cache se kholo, page na tore.
+        // Asal network fail: pehle cache, offline page sab se aakhir mein.
         return caches.open(SHELL_CACHE).then(function (c) {
           return c.match(isPage ? '/dashboard/' : url.pathname, { ignoreSearch: true });
         }).then(function (hit) {

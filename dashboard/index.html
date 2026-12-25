@@ -694,7 +694,7 @@ html{scrollbar-gutter:stable}
 /* Taaza-code check (v31k): purani cache wali file chal rahi ho to
    khud taaza page le aao. app-version.json hamesha network se. */
 (function(){try{
-  var MINE='31o';
+  var MINE='31q';
   if(sessionStorage.getItem('mi-fresh')===MINE)return;
   fetch('app-version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(j&&j.frontend&&j.frontend!==MINE){sessionStorage.setItem('mi-fresh',MINE);
@@ -837,6 +837,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=31p"></script>
+<script src="app.js?v=31q"></script>
 </body>
 </html>
