@@ -419,14 +419,44 @@
   }
 
   async function apiLogin(code) {
-    var res = await fetchApi('/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: code }),
-    }, 2, true);
-    var data = await res.json().catch(function () { return {}; });
-    if (!res.ok) throw new Error(data.error || ('Login failed (' + res.status + ')'));
-    return data;
+    // Login dono route par try karein (25 Dec 2026 raat): pehla route
+    // 401 de to doosra bhi check ho — agar aik route purane worker par
+    // ho to sahi code wahan rukta nahi. Code ki shaklein (Urdu adad,
+    // space, quotes) yahin bhi aik kar dein.
+    code = String(code || '').replace(/[\u200b-\u200d\ufeff]/g, '').trim()
+      .replace(/^["']|["']$/g, '').trim()
+      .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, function (d) {
+        var c = d.charCodeAt(0);
+        return String(c >= 0x06f0 ? c - 0x06f0 : c - 0x0660);
+      });
+    var bases = [API_BASE].concat(API_BASES.filter(function (b) { return b !== API_BASE; }));
+    var lastData = {}, lastStatus = 0, lastErr = null;
+    for (var i = 0; i < bases.length; i++) {
+      try {
+        var res = await fetchRetry(bases[i] + '/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: code }),
+        }, 2);
+        var data = await res.json().catch(function () { return {}; });
+        if (res.ok) {
+          if (API_BASE !== bases[i]) {
+            API_BASE = bases[i];
+            try { localStorage.setItem('mi-api-base', API_BASE); } catch (e) {}
+          }
+          return data;
+        }
+        lastData = data; lastStatus = res.status;
+        if (res.status !== 401) break;
+      } catch (e) { lastErr = e; }
+    }
+    if (lastErr && !lastStatus) throw lastErr;
+    var msg = lastData.error || ('Login failed (' + lastStatus + ')');
+    if (typeof lastData.adminCodeLen === 'number') {
+      msg += ' Server par admin code ' + lastData.adminCodeLen + ' harf ka set hai, aap ne ' +
+        (typeof lastData.typedLen === 'number' ? lastData.typedLen : code.length) + ' harf likhe.';
+    }
+    throw new Error(msg);
   }
 
   // ---------- login gate ----------------------------------------------------
@@ -1596,7 +1626,12 @@
           ? { name: 'Mr Insurance', logo: true }
           : { name: name, waId: state.openThread }) +
         '<span class="wa-time">' + esc(waStamp(m.createdAt)) +
-        (out ? ' ' + waTicks(m) : '') + '</span></div>' +
+        (out ? ' ' + waTicks(m) : '') + '</span>' +
+        (out && m.status === 'failed'
+          ? '<span class="wa-failed-note">Nahi gaya' +
+            (m.statusError ? ' — ' + esc(m.statusError) : '') + '</span>'
+          : '') +
+        '</div>' +
         (selectMode ? '<button class="btn btn-small wa-del-one" data-inbox-delete="' + m.id + '" type="button">Delete</button>' : '') +
         '</div>';
     });
@@ -2133,10 +2168,230 @@
     try { waRecorder.stop(); } catch (e) { stopRecordTracks(); }
   }
 
+  // ---- WebM/Opus -> Ogg/Opus (25 Dec 2026 voice fail fix) ---------------
+  // PC Chrome voice audio/webm mein record karta hai. WhatsApp Cloud API
+  // webm support NAHI karta (sirf ogg/opus, mp4/aac, mp3, amr) — Meta
+  // message le leta hai magar delivery fail ho jati hai aur chat mein
+  // laal ! aa jata hai. Codec dono mein Opus hi hai, sirf dabba (container)
+  // badalna hai: WebM se Opus packets nikaal kar Ogg dabbe mein daal dein,
+  // awaz bilkul waisi ki waisi rehti hai, koi quality nahi girti.
+  var OGG_CRC_TABLE = null;
+  function oggCrc(bytes) {
+    if (!OGG_CRC_TABLE) {
+      OGG_CRC_TABLE = [];
+      for (var n = 0; n < 256; n++) {
+        var r = n << 24;
+        for (var k = 0; k < 8; k++) r = (r & 0x80000000) ? ((r << 1) ^ 0x04c11db7) : (r << 1);
+        OGG_CRC_TABLE[n] = r >>> 0;
+      }
+    }
+    var crc = 0;
+    for (var i = 0; i < bytes.length; i++) {
+      crc = ((crc << 8) ^ OGG_CRC_TABLE[((crc >>> 24) ^ bytes[i]) & 0xff]) >>> 0;
+    }
+    return crc >>> 0;
+  }
+
+  // Opus packet ki lambai (48kHz samples mein) TOC byte se.
+  function opusPacketSamples(pkt) {
+    if (!pkt || !pkt.length) return 960;
+    var toc = pkt[0], config = toc >> 3, code = toc & 3;
+    var frameMs;
+    if (config < 12) frameMs = [10, 20, 40, 60][config % 4];
+    else if (config < 16) frameMs = [10, 20][config % 2];
+    else frameMs = [2.5, 5, 10, 20][config % 4];
+    var frames = 1;
+    if (code === 1 || code === 2) frames = 2;
+    else if (code === 3 && pkt.length > 1) frames = pkt[1] & 0x3f;
+    if (!frames) frames = 1;
+    return Math.round(frameMs * 48) * frames;
+  }
+
+  function oggPage(packets, granule, serial, seq, headerType) {
+    var segs = [], bodyLen = 0, i, j;
+    for (i = 0; i < packets.length; i++) {
+      var len = packets[i].length;
+      bodyLen += len;
+      while (len >= 255) { segs.push(255); len -= 255; }
+      segs.push(len);
+    }
+    var page = new Uint8Array(27 + segs.length + bodyLen);
+    page.set([0x4f, 0x67, 0x67, 0x53, 0, headerType], 0); // OggS, version, type
+    var g = granule;
+    for (i = 0; i < 8; i++) { page[6 + i] = g % 256; g = Math.floor(g / 256); }
+    for (i = 0; i < 4; i++) page[14 + i] = (serial >>> (8 * i)) & 0xff;
+    for (i = 0; i < 4; i++) page[18 + i] = (seq >>> (8 * i)) & 0xff;
+    page[26] = segs.length;
+    page.set(segs, 27);
+    var off = 27 + segs.length;
+    for (j = 0; j < packets.length; j++) { page.set(packets[j], off); off += packets[j].length; }
+    var crc = oggCrc(page);
+    for (i = 0; i < 4; i++) page[22 + i] = (crc >>> (8 * i)) & 0xff;
+    return page;
+  }
+
+  // WebM (EBML) parh kar Opus packets + OpusHead nikaalein.
+  function parseWebmOpus(buf) {
+    var d = new Uint8Array(buf), pos = 0;
+    function readId() {
+      if (pos >= d.length) return 0;
+      var first = d[pos], len = 1, mask = 0x80;
+      while (len <= 4 && !(first & mask)) { len++; mask >>= 1; }
+      if (len > 4 || pos + len > d.length) return 0;
+      var id = 0;
+      for (var i = 0; i < len; i++) id = id * 256 + d[pos + i];
+      pos += len;
+      return id;
+    }
+    function readSize() {
+      if (pos >= d.length) return -1;
+      var first = d[pos], len = 1, mask = 0x80;
+      while (len <= 8 && !(first & mask)) { len++; mask >>= 1; }
+      if (len > 8 || pos + len > d.length) return -1;
+      var val = first & (mask - 1), unknown = val === mask - 1;
+      for (var i = 1; i < len; i++) {
+        val = val * 256 + d[pos + i];
+        if (d[pos + i] !== 0xff) unknown = false;
+      }
+      pos += len;
+      return unknown ? -1 : val;
+    }
+    function readUint(end) {
+      var v = 0;
+      while (pos < end) { v = v * 256 + d[pos]; pos++; }
+      return v;
+    }
+    var opusHead = null, channels = 1, packets = [], codecOk = false;
+    // Master elements jin ke andar utarna hai.
+    var masters = { 0x1a45dfa3: 1, 0x18538067: 1, 0x1549a966: 1, 0x1654ae6b: 1, 0xae: 1, 0x1f43b675: 1, 0xa0: 1 };
+    function parseBlock(start, end) {
+      var p = start;
+      if (p >= end) return;
+      var first = d[p], len = 1, mask = 0x80;
+      while (len <= 8 && !(first & mask)) { len++; mask >>= 1; }
+      p += len + 2; // track number + timecode
+      if (p > end) return;
+      var flags = d[p]; p++;
+      var lacing = (flags >> 1) & 3;
+      if (!lacing) {
+        if (p < end) packets.push(d.slice(p, end));
+        return;
+      }
+      if (p >= end) return;
+      var count = d[p] + 1; p++;
+      var sizes = [], i, s;
+      if (lacing === 1) { // Xiph lacing
+        for (i = 0; i < count - 1; i++) {
+          s = 0;
+          while (p < end) { var b = d[p]; p++; s += b; if (b < 255) break; }
+          sizes.push(s);
+        }
+      } else if (lacing === 2) { // fixed lacing
+        var each = Math.floor((end - p) / count);
+        for (i = 0; i < count - 1; i++) sizes.push(each);
+      } else { // EBML lacing
+        function vint(signed) {
+          if (p >= end) return 0;
+          var f = d[p], l = 1, m = 0x80;
+          while (l <= 8 && !(f & m)) { l++; m >>= 1; }
+          var v = f & (m - 1);
+          for (var j = 1; j < l; j++) v = v * 256 + d[p + j];
+          p += l;
+          if (signed) v -= Math.pow(2, 7 * l - 1) - 1;
+          return v;
+        }
+        s = vint(false); sizes.push(s);
+        for (i = 1; i < count - 1; i++) { s += vint(true); sizes.push(s); }
+      }
+      for (i = 0; i < sizes.length; i++) {
+        if (p + sizes[i] > end) return;
+        packets.push(d.slice(p, p + sizes[i]));
+        p += sizes[i];
+      }
+      if (p < end) packets.push(d.slice(p, end));
+    }
+    function walk(end) {
+      while (pos < end) {
+        var id = readId();
+        if (!id) return;
+        var size = readSize();
+        var elemEnd = size < 0 ? end : Math.min(end, pos + size);
+        if (masters[id]) {
+          walk(elemEnd);
+          pos = elemEnd;
+        } else if (id === 0x86) { // CodecID
+          var codec = '';
+          for (var i = pos; i < elemEnd; i++) codec += String.fromCharCode(d[i]);
+          if (codec === 'A_OPUS') codecOk = true;
+          pos = elemEnd;
+        } else if (id === 0x63a2) { // CodecPrivate = OpusHead
+          opusHead = d.slice(pos, elemEnd);
+          pos = elemEnd;
+        } else if (id === 0x9f) { // Channels
+          channels = readUint(elemEnd) || 1;
+          pos = elemEnd;
+        } else if (id === 0xa3 || id === 0xa1) { // SimpleBlock / Block
+          parseBlock(pos, elemEnd);
+          pos = elemEnd;
+        } else {
+          pos = elemEnd;
+        }
+      }
+    }
+    walk(d.length);
+    if (!codecOk || !packets.length) return null;
+    if (!opusHead || opusHead.length < 19 ||
+        String.fromCharCode.apply(null, opusHead.slice(0, 8)) !== 'OpusHead') {
+      opusHead = new Uint8Array(19);
+      opusHead.set([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64, 1, channels, 0x38, 0x01, 0x80, 0xbb, 0, 0, 0, 0, 0]);
+    }
+    return { opusHead: opusHead, packets: packets };
+  }
+
+  // WebM blob -> Ogg/Opus blob. Na ho sake to null.
+  async function webmToOggOpus(blob) {
+    try {
+      var parsed = parseWebmOpus(await blob.arrayBuffer());
+      if (!parsed) return null;
+      var serial = (Math.random() * 0xffffffff) >>> 0;
+      var seq = 0, pages = [];
+      pages.push(oggPage([parsed.opusHead], 0, serial, seq++, 2));
+      var vendor = 'Mr Insurance';
+      var tags = new Uint8Array(8 + 4 + vendor.length + 4);
+      tags.set([0x4f, 0x70, 0x75, 0x73, 0x54, 0x61, 0x67, 0x73], 0);
+      tags[8] = vendor.length;
+      for (var i = 0; i < vendor.length; i++) tags[12 + i] = vendor.charCodeAt(i);
+      pages.push(oggPage([tags], 0, serial, seq++, 0));
+      var granule = 0, batch = [], batchSamples = 0;
+      for (var j = 0; j < parsed.packets.length; j++) {
+        var pkt = parsed.packets[j];
+        var samples = opusPacketSamples(pkt);
+        batch.push(pkt);
+        batchSamples += samples;
+        granule += samples;
+        var last = j === parsed.packets.length - 1;
+        if (batch.length >= 50 || batchSamples >= 48000 || last) {
+          pages.push(oggPage(batch, granule, serial, seq++, last ? 4 : 0));
+          batch = []; batchSamples = 0;
+        }
+      }
+      return new Blob(pages, { type: 'audio/ogg' });
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function sendWaVoice(blob, type) {
     var to = state.openThread;
     if (!to) return;
     if (!blob || blob.size < 1000) { toast('Voice bohat choti hai. Thoda lamba bol kar bhejein.'); return; }
+    // PC Chrome webm deta hai jo WhatsApp nahi leta (laal ! aa jata
+    // tha) — ogg/opus mein badal kar bhejein (25 Dec 2026 fix).
+    if (/webm/.test(type || '')) {
+      var ogg = await webmToOggOpus(blob);
+      if (!ogg) { toast('Voice nahi bheja ja saka. Page refresh karke dobara record karein.'); return; }
+      blob = ogg; type = 'audio/ogg';
+    }
     var btn = $('wa-send-btn');
     if (btn) btn.disabled = true;
     try {
