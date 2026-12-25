@@ -2611,7 +2611,7 @@
 
     $('login-form').addEventListener('submit', async function (ev) {
       ev.preventDefault();
-      var code = $('login-password').value;
+      var code = $('login-password').value.trim(); // saved/copy password ke space khatam
       var err = $('login-error');
       try {
         var data = await apiLogin(code);

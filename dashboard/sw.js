@@ -1,9 +1,9 @@
-// Mr Insurance Dashboard — service worker (v31k, 25 Dec 2026)
+// Mr Insurance Dashboard — service worker (v31l, 25 Dec 2026)
 // Kaam: (1) dashboard band ho tab bhi naye client message ki
 // notification, (2) page hamesha taaza network se, magar network
 // fail ho to cache se khul jaye — ERR_FAILED wala khali page kabhi
 // na aaye (Ali Chrome screenshot, 25 Dec 2026).
-var SHELL_CACHE = 'mi-dashboard-shell-v31k';
+var SHELL_CACHE = 'mi-dashboard-shell-v31l';
 
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (event) {
