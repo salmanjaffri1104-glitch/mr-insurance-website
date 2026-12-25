@@ -285,6 +285,7 @@
     var msgMenu = $('wa-msg-menu');
     if (msgMenu && !msgMenu.hidden) return true;
     if (typeof waRecorder !== 'undefined' && waRecorder) return true;
+    if (typeof waNativeRecording !== 'undefined' && waNativeRecording) return true;
     var playing = document.querySelectorAll('video, audio');
     for (var pi = 0; pi < playing.length; pi++) if (!playing[pi].paused) return true;
     if (state.inboxSelectMode && document.querySelector('.inbox-check:checked')) return true;
@@ -1325,22 +1326,7 @@
     copyWaText(numCopy, 'Number copy ho gaya — paste karke call kar lein.');
   }
 
-  function renderInbox() {
-    // Chat khuli ho to mobile par poori screen (WhatsApp jaisa):
-    // oopar wala dashboard header/tabs chhup jate hain.
-    document.body.classList.toggle('wa-chat-open', !!state.openThread);
-    var el = $('list-inbox');
-    if (!state.conversations.length && !state.openThread) {
-      el.innerHTML = '<p class="empty">Abhi koi message nahi aya.</p>';
-      return;
-    }
-    // Draft mehfooz rakhein taake poll par dobara render se likha na ure.
-    var ta = $('wa-composer-text');
-    if (ta) state.inboxDraft = ta.value;
-    var box = $('wa-messages');
-    var nearBottom = !box || (box.scrollHeight - box.scrollTop - box.clientHeight < 120);
-
-    if (!state.openThread) {
+  function inboxListHtml() {
       // Tamam chats, koi limit nahi — purani chat bhi list mein rehti
       // hai. Oopar search hai taake purani chat foran mil jaye.
       var q = String(state.inboxSearch || '').trim().toLowerCase();
@@ -1363,7 +1349,7 @@
         return '<button type="button" class="wa-filter-tab' + (filter === key ? ' active' : '') +
           '" data-inbox-filter="' + key + '">' + label + '</button>';
       };
-      el.innerHTML = '<div class="wa-filter-tabs">' +
+      return '<div class="wa-filter-tabs">' +
         tabBtn('all', 'Sab') +
         tabBtn('unread', 'Unread' + (totalUnread ? ' <span class="wa-unread-badge">' +
           (totalUnread > 99 ? '99+' : totalUnread) + '</span>' : '')) +
@@ -1385,7 +1371,7 @@
           if (last.interested) sub += ' • Interested';
         }
         var unread = Number(last.unreadCount || 0);
-        return '<div class="wa-contact' + (unread ? ' wa-contact-unread' : '') +
+        return '<div class="wa-contact' + (unread ? ' wa-contact-unread' : '') + (waId === state.openThread ? ' wa-contact-active' : '') +
           '" data-thread="' + esc(waId) + '">' + waAvatar(name, waId) +
           '<div class="wa-contact-main"><div class="wa-contact-top"><b>' + esc(name) + '</b>' +
           (last.blocked ? '<span class="wa-blocked-tag">Blocked</span>' : '') +
@@ -1396,9 +1382,10 @@
           (sub ? '<div class="wa-contact-sub">' + esc(sub) + '</div>' : '') +
           '</div></div>';
       }).join('') + '</div>';
-      return;
-    }
 
+  }
+
+  function inboxThreadHtml() {
     var msgs = waSortAsc(state.threadMessages);
     var meta = state.threadMeta || threadMeta(msgs);
     var name = meta.clientName || meta.name || state.openThread;
@@ -1526,7 +1513,36 @@
       '<div class="wa-composer-hint">Jawab API number se jayega — aap ka apna number client ko nahi milega. Pin wale button se tasveer/PDF ya office location, mic se voice message bhej sakte hain.</div>' +
       '</div></div>';
 
-    el.innerHTML = html;
+    return html;
+  }
+
+  function renderInbox() {
+    var desktop = window.matchMedia && window.matchMedia('(min-width: 900px)').matches;
+    // Chat khuli ho to mobile par poori screen (WhatsApp jaisa):
+    // oopar wala dashboard header/tabs chhup jate hain. Desktop par
+    // WhatsApp Web jaisa: chat list left, chat right.
+    document.body.classList.toggle('wa-chat-open', !!state.openThread && !desktop);
+    var el = $('list-inbox');
+    if (!state.conversations.length && !state.openThread) {
+      el.innerHTML = '<p class="empty">Abhi koi message nahi aya.</p>';
+      return;
+    }
+    var ta = $('wa-composer-text');
+    if (ta) state.inboxDraft = ta.value;
+    var box = $('wa-messages');
+    var nearBottom = !box || (box.scrollHeight - box.scrollTop - box.clientHeight < 120);
+    if (desktop) {
+      el.innerHTML = '<div class="wa-desktop"><div class="wa-pane-list">' + inboxListHtml() +
+        '</div><div class="wa-pane-chat">' +
+        (state.openThread ? inboxThreadHtml()
+          : '<div class="wa-pane-empty">Left se koi chat chunein — message yahan khulega.</div>') +
+        '</div></div>';
+    } else if (!state.openThread) {
+      el.innerHTML = inboxListHtml();
+      return;
+    } else {
+      el.innerHTML = inboxThreadHtml();
+    }
     var newBox = $('wa-messages');
     if (newBox && (state.inboxScrollBottom || nearBottom)) {
       newBox.scrollTop = newBox.scrollHeight;
@@ -1622,6 +1638,7 @@
   var waRecorder = null, waRecordStream = null, waRecordChunks = [];
   var waRecordTimer = null, waRecordStart = 0, waRecordSend = false;
   var waRecordPaused = false, waRecordPauseStart = 0, waRecordPausedMs = 0;
+  var waNativeRecording = false;
   var waWaveCtx = null, waWaveAnalyser = null, waWaveRaf = null, waWaveLevels = [], waWaveLast = 0;
   var WA_RECORD_MAX_MS = 5 * 60 * 1000;
 
@@ -1728,6 +1745,15 @@
   }
 
   function toggleWaRecordPause() {
+    if (waNativeRecording) {
+      try { window.MrInsuranceApp.toggleVoicePause(); } catch (e) {}
+      waRecordPaused = !waRecordPaused;
+      var b = $('wa-record-pause'), l = $('wa-record-label');
+      if (b) { b.innerHTML = waRecordPaused ? WA_ICON.play : WA_ICON.pause; b.title = waRecordPaused ? 'Dobara shuru karein' : 'Rokain'; }
+      if (l) l.textContent = waRecordPaused ? 'Ruka hua hai' : 'Recording… bolain';
+      drawWave();
+      return;
+    }
     if (!waRecorder) return;
     var btn = $('wa-record-pause'), label = $('wa-record-label');
     try {
@@ -1764,6 +1790,28 @@
   // Native voice (app v2.3): app mein getUserMedia bilkul nahi,
   // asal Android recorder file base64 mein yahan deta hai, phir
   // wohi upload flow chalta hai. Browser par purana tareeqa.
+  // Native recording bar (v2.4): alag screen nahi — mic dabate hi
+  // neeche likhne wali jagah par hi bar aati hai, timer + waveform
+  // wahin chalte hain, gol send button dabate hi voice chala jata hai.
+  window.__miNativeVoiceState = function (st) {
+    if (st === 'started') {
+      waNativeRecording = true; waRecordPaused = false;
+      waWaveLevels = []; setRecordUi(true); drawWave();
+      var el = $('wa-record-time'); if (el) el.textContent = '0:00';
+      var lb = $('wa-record-label'); if (lb) lb.textContent = 'Recording… bolain';
+    } else {
+      waNativeRecording = false; waRecordPaused = false;
+      setRecordUi(false); syncComposerButtons();
+    }
+  };
+  window.__miNativeVoiceTick = function (elapsed, level, paused) {
+    if (!waNativeRecording) return;
+    var el = $('wa-record-time'); if (el) el.textContent = fmtRecordTime(elapsed);
+    waRecordPaused = !!paused;
+    waWaveLevels.push(paused ? 0.04 : Math.max(0.04, Math.min(1, level || 0.04)));
+    if (waWaveLevels.length > 120) waWaveLevels.shift();
+    drawWave();
+  };
   window.__miNativeVoice = function (b64, mime) {
     try {
       var bin = atob(b64), bytes = new Uint8Array(bin.length);
@@ -1773,7 +1821,7 @@
   };
 
   async function startWaRecording() {
-    if (waRecorder) return;
+    if (waRecorder || waNativeRecording) return;
     if (window.MrInsuranceApp && window.MrInsuranceApp.startVoiceRecord) {
       try { window.MrInsuranceApp.startVoiceRecord(); return; } catch (e) {}
     }
@@ -1840,6 +1888,12 @@
   }
 
   function finishWaRecording(send) {
+    if (waNativeRecording) {
+      waNativeRecording = false;
+      setRecordUi(false); syncComposerButtons();
+      try { window.MrInsuranceApp.stopVoiceRecord(!!send); } catch (e) { toast('Voice nahi bheja ja saka. Dobara koshish karein.'); }
+      return;
+    }
     if (!waRecorder) return;
     waRecordSend = !!send;
     try { waRecorder.stop(); } catch (e) { stopRecordTracks(); }
@@ -2750,7 +2804,7 @@
   // Latest app version — nayi APK aaye to yahan badlein. App ke andar
   // version nazar aata hai; purani app ho to "App update karein"
   // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
-  var LATEST_APP_VERSION = '2.3';
+  var LATEST_APP_VERSION = '2.4';
   function compareAppVersion(a, b) {
     var pa = String(a || '0').split('.'), pb = String(b || '0').split('.');
     for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
@@ -2783,7 +2837,7 @@
         b.textContent = 'App update karein (nayi v' + LATEST_APP_VERSION + ')';
       } else {
         b.hidden = appAlreadyInstalled();
-        b.textContent = isAndroid() ? 'Mobile app download karein' : 'App install karein';
+        b.textContent = isAndroid() ? 'Mobile app download karein' : 'PC par app install karein';
       }
     });
     ['app-version', 'app-version-login'].forEach(function (id) {
@@ -2796,7 +2850,7 @@
       } else if (/Android/i.test(navigator.userAgent)) {
         el.textContent = 'Ye browser hai — oopar wala button dabakar Mr Insurance app download karein (nayi v' + LATEST_APP_VERSION + ')';
       } else {
-        el.textContent = 'Mobile app nayi v' + LATEST_APP_VERSION + ' hai';
+        el.textContent = 'PC par app install karke desktop se seedha kholein. Mobile app nayi v' + LATEST_APP_VERSION + ' hai.';
       }
     });
   }
