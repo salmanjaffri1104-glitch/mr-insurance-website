@@ -767,7 +767,9 @@
     var changed = mergeThreadMessages(d.messages || []);
     var hasNewer = state.threadMessages.length &&
       Number(state.threadMessages[state.threadMessages.length - 1].id) > Number(newest);
-    if (hasNewer) state.inboxScrollBottom = true;
+    // Naya message aaye to neeche le jayein, magar user purane parhne
+    // oopar gaya ho to zabardasti na kheenchein (Ali, 25 Dec 2026).
+    if (hasNewer && state.waStickBottom !== false) state.inboxScrollBottom = true;
     return changed;
   }
 
@@ -1530,7 +1532,15 @@
     var ta = $('wa-composer-text');
     if (ta) state.inboxDraft = ta.value;
     var box = $('wa-messages');
-    var nearBottom = !box || (box.scrollHeight - box.scrollTop - box.clientHeight < 120);
+    // Scroll position yaad rakhein (Ali, 25 Dec 2026): innerHTML badalne
+    // se box oopar reset ho jata tha, voice bhejne ke baad chat oopar
+    // chali jati thi. Neeche hon to neeche hi rahein (naya message khud
+    // nazar aaye), purane parhne oopar gaye hon to wahin rahein,
+    // zabardasti neeche na kheenchein.
+    var prevTop = box ? box.scrollTop : 0;
+    var nearBottom = !box || (box.scrollHeight - box.scrollTop - box.clientHeight < 160);
+    if (state.inboxScrollBottom) nearBottom = true;
+    state.waStickBottom = nearBottom;
     if (desktop) {
       el.innerHTML = '<div class="wa-desktop"><div class="wa-pane-list">' + inboxListHtml() +
         '</div><div class="wa-pane-chat">' +
@@ -1544,8 +1554,31 @@
       el.innerHTML = inboxThreadHtml();
     }
     var newBox = $('wa-messages');
-    if (newBox && (state.inboxScrollBottom || nearBottom)) {
-      newBox.scrollTop = newBox.scrollHeight;
+    if (newBox) {
+      // User khud scroll kare to stick halat update ho: neeche aaye to
+      // naya message khud dikhe, oopar purane parhe to kheenchna band.
+      newBox.onscroll = function () {
+        state.waStickBottom =
+          (newBox.scrollHeight - newBox.scrollTop - newBox.clientHeight < 160);
+      };
+      if (nearBottom) {
+        // Layout/media (tasveer, voice) load honay se unchai barhti hai,
+        // is liye aik dafa nahi, thodi dair baad bhi neeche le jayein —
+        // magar sirf jab tak user khud oopar na gaya ho.
+        var stickBox = newBox;
+        var goBottom = function () {
+          if (state.waStickBottom && document.body.contains(stickBox)) {
+            stickBox.scrollTop = stickBox.scrollHeight;
+          }
+        };
+        goBottom();
+        if (window.requestAnimationFrame) requestAnimationFrame(goBottom);
+        setTimeout(goBottom, 120);
+        setTimeout(goBottom, 450);
+      } else {
+        // Purane message parh rahe hain: wohi jagah wapas rakhein.
+        newBox.scrollTop = prevTop;
+      }
     }
     state.inboxScrollBottom = false;
     autoGrowComposer();
