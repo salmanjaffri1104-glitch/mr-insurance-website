@@ -940,8 +940,57 @@
   // render par media phir se load na ho.
   var waMediaUrls = {};
 
+  // Voice player wiring (Ali, 25 Dec 13:10): metadata aate hi asal
+  // duration dikhayein — pehle listener sirf play dabane par lagta
+  // tha, is liye waqt 0:00 hi rehta tha. Ogg/opus mein duration
+  // kabhi Infinity aata hai; aakhir tak seek karke asal waqt
+  // maloom kar lete hain, phir wapas shuru par.
+  function wireWaVoice(audio) {
+    if (!audio || audio.dataset.wired) return;
+    audio.dataset.wired = '1';
+    var wrap = audio.closest('.wa-voice');
+    var btn = wrap && wrap.querySelector('.wa-voice-play');
+    var timeEl = wrap && wrap.querySelector('.wa-voice-time');
+    var bars = wrap ? wrap.querySelectorAll('.wa-voice-bars span') : [];
+    function showDuration() {
+      if (!timeEl || !audio.paused) return;
+      if (isFinite(audio.duration) && audio.duration > 0) {
+        timeEl.textContent = waFmtTime(audio.duration);
+      } else if (audio.duration === Infinity && !audio.dataset.durProbe) {
+        audio.dataset.durProbe = '1';
+        try { audio.currentTime = 1e10; } catch (e) { /* ignore */ }
+      }
+    }
+    audio.addEventListener('loadedmetadata', showDuration);
+    audio.addEventListener('durationchange', function () {
+      if (audio.dataset.durProbe && isFinite(audio.duration)) {
+        delete audio.dataset.durProbe;
+        try { audio.currentTime = 0; } catch (e) { /* ignore */ }
+      }
+      showDuration();
+    });
+    audio.addEventListener('timeupdate', function () {
+      if (audio.dataset.durProbe) return;
+      if (timeEl) timeEl.textContent = waFmtTime(audio.currentTime);
+      var frac = audio.duration && isFinite(audio.duration)
+        ? audio.currentTime / audio.duration : 0;
+      bars.forEach(function (b, i) {
+        b.classList.toggle('played', i / bars.length <= frac);
+      });
+    });
+    audio.addEventListener('play', function () { if (btn) btn.innerHTML = WA_ICON.pause; });
+    audio.addEventListener('pause', function () { if (btn) btn.innerHTML = WA_ICON.play; });
+    audio.addEventListener('ended', function () {
+      if (btn) btn.innerHTML = WA_ICON.play;
+      if (timeEl && isFinite(audio.duration)) timeEl.textContent = waFmtTime(audio.duration);
+      bars.forEach(function (b) { b.classList.remove('played'); });
+    });
+    if (audio.readyState >= 1) showDuration();
+  }
+
   function applyWaMedia(id, url) {
     document.querySelectorAll('[data-wa-media="' + id + '"]').forEach(function (el) {
+      if (el.classList && el.classList.contains('wa-voice-audio')) wireWaVoice(el);
       if (el.tagName === 'A') el.href = url; else el.src = url;
     });
     document.querySelectorAll('[data-wa-media-link="' + id + '"]').forEach(function (el) {
@@ -995,6 +1044,7 @@
   // Media lazy (Ali, 25 Dec 2026): sirf screen ke qareeb wali
   // tasveer/video load ho, poori chat aik saath na khinche.
   function hydrateWaMedia() {
+    document.querySelectorAll('.wa-voice-audio').forEach(wireWaVoice);
     var els = document.querySelectorAll('[data-wa-media]');
     if (!('IntersectionObserver' in window)) {
       var ids = {};
@@ -1623,28 +1673,7 @@
       try { audio.src = await ensureWaMediaUrl(btn.dataset.waVoicePlay); }
       catch (e) { toast('Voice load nahi hua.'); return; }
     }
-    if (!audio.dataset.wired) {
-      audio.dataset.wired = '1';
-      var timeEl = wrap.querySelector('.wa-voice-time');
-      var bars = wrap.querySelectorAll('.wa-voice-bars span');
-      audio.addEventListener('loadedmetadata', function () {
-        if (timeEl && audio.paused) timeEl.textContent = waFmtTime(audio.duration);
-      });
-      audio.addEventListener('timeupdate', function () {
-        if (timeEl) timeEl.textContent = waFmtTime(audio.currentTime);
-        var frac = audio.duration ? audio.currentTime / audio.duration : 0;
-        bars.forEach(function (b, i) {
-          b.classList.toggle('played', i / bars.length <= frac);
-        });
-      });
-      audio.addEventListener('play', function () { btn.innerHTML = WA_ICON.pause; });
-      audio.addEventListener('pause', function () { btn.innerHTML = WA_ICON.play; });
-      audio.addEventListener('ended', function () {
-        btn.innerHTML = WA_ICON.play;
-        if (timeEl) timeEl.textContent = waFmtTime(audio.duration);
-        bars.forEach(function (b) { b.classList.remove('played'); });
-      });
-    }
+    wireWaVoice(audio);
     audio.play().catch(function () { toast('Voice nahi chala.'); });
   }
 

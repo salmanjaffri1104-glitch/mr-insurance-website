@@ -436,6 +436,101 @@ main{max-width:1180px;padding:14px}
   .app-header{flex-wrap:wrap}
   .header-actions{flex:1 1 100%;justify-content:center}
 }
+
+/* ---- v31c (Ali screenshot 25 Dec 13:10) ----
+   Mobile: assign line poori nazar aaye, button katay nahi.
+   PC: Logout bilkul center, header aur chhota, bubble simte hue. */
+@media(max-width:899px){
+  .wa-admin-row{flex-wrap:wrap;overflow:visible}
+  .wa-admin-row .tag{flex:1 1 auto;min-width:0;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .wa-assign-row{flex:1 1 100%;display:flex}
+  .wa-assign-row select{flex:1 1 auto;min-width:0;max-width:none}
+  .wa-assign-row .btn{flex:0 0 auto}
+}
+@media(min-width:900px){
+  .app-header{position:relative;display:flex;align-items:center;gap:12px;
+    padding:5px 14px}
+  .header-text{flex:1;min-width:0}
+  .app-header h1{font-size:16px;line-height:1.2}
+  .header-text p:not([hidden]){display:inline-block;margin:0 12px 0 0;
+    font-size:11.5px;line-height:1.35;vertical-align:top}
+  .header-actions{justify-content:flex-end;flex:0 0 auto}
+  .header-actions .btn{padding:4px 11px;font-size:12px;min-height:26px}
+  .header-logout{position:absolute;left:50%;top:50%;
+    transform:translate(-50%,-50%);flex:none;text-align:center}
+  .header-logout .btn{padding:4px 16px;font-size:12px}
+  .tabs{padding:4px 10px}
+  .tab{padding:5px 13px;font-size:13px}
+  .wa-desktop{height:calc(100dvh - 104px)}
+  .wa-pane-chat .wa-messages{padding:16px 9%}
+  .wa-pane-chat .wa-bubble{max-width:min(48%,520px)}
+}
+
+/* ---- v31d (Ali, 25 Dec 13:13) ----
+   Awaz test button khatam. Logout seedhe haath oopar corner par
+   chhota. Header aur chhota. PC par sirf message hissa scroll,
+   number list alag scroll, poora dashboard nahi hilta (touch
+   screen par bhi). Mobile/PC cheezein chhoti saaf. */
+.app-header{display:flex;align-items:center;gap:10px;padding:4px 12px;flex-wrap:nowrap}
+.header-text{flex:1;min-width:0}
+.app-header h1{font-size:15px;line-height:1.2;margin:0}
+.header-text p:not([hidden]){display:inline-block;margin:0 10px 0 0;
+  font-size:11px;line-height:1.3;vertical-align:top}
+.header-actions{flex:0 0 auto;margin-left:auto;justify-content:flex-end;
+  align-items:center;gap:6px;flex-wrap:nowrap}
+.header-actions .btn{padding:3px 10px;font-size:11.5px;min-height:24px;line-height:1.2}
+.header-logout{position:static;transform:none;flex:none;text-align:right;order:99}
+.header-logout .btn{padding:3px 12px;font-size:11.5px}
+.tabs{padding:4px 10px;gap:6px}
+.tab{padding:4px 12px;font-size:12.5px}
+.wa-contact{padding:9px 12px}
+.wa-contact-top b{font-size:14.5px}
+.wa-contact-preview{font-size:13px}
+.wa-bubble{font-size:14px;line-height:1.4}
+.wa-pane-list,.wa-messages{touch-action:pan-y;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch}
+@media(min-width:900px){
+  body.wa-inbox-active{height:100dvh;overflow:hidden}
+  body.wa-inbox-active #app:not([hidden]){display:flex;flex-direction:column;height:100dvh}
+  body.wa-inbox-active main{flex:1;min-height:0;max-width:none;padding:0}
+  body.wa-inbox-active #tab-inbox{height:100%}
+  body.wa-inbox-active .wa-desktop{height:100%;min-height:0}
+  .wa-pane-list{height:100%;overflow-y:auto}
+  .wa-pane-chat{height:100%;min-height:0}
+  .wa-pane-chat .wa-chat{height:100%;min-height:0}
+  .wa-pane-chat .wa-messages{flex:1;min-height:0;overflow-y:auto}
+  .wa-pane-chat .wa-chat-head{padding:6px 14px}
+  .wa-pane-chat .wa-chat-head-actions .btn,
+  .wa-pane-chat .wa-chat-head-actions .wa-copy-number{
+    min-height:28px;padding:4px 10px;font-size:12px}
+  .wa-pane-chat .wa-admin-row{padding:4px 14px;font-size:12.5px}
+  .wa-pane-chat .wa-composer{padding:8px 14px 6px}
+}
+@media(max-width:899px){
+  .app-header{padding:4px 10px;gap:8px}
+  .app-header h1{font-size:14.5px}
+  .header-text p:not([hidden]){font-size:10.5px;margin-right:6px}
+  .header-actions{flex:none;justify-content:flex-end}
+  .header-actions .btn{padding:3px 9px;font-size:11px;min-height:24px}
+  .tabs{padding:4px 8px}
+  .tab{padding:4px 11px;font-size:12px}
+  .wa-contact{padding:8px 11px}
+  .wa-admin-row{flex-wrap:wrap;overflow:visible}
+  .wa-assign-row{flex:1 1 100%;display:flex;flex-wrap:nowrap}
+  .wa-assign-row select{flex:1 1 auto;min-width:0;max-width:none;font-size:12px}
+  .wa-assign-row .btn{flex:0 0 auto;font-size:11px;padding:4px 9px;white-space:nowrap}
+}
+
+/* Voice chhoti normal WhatsApp jaisi (Ali, 25 Dec 13:13) */
+.wa-voice{width:min(252px,68vw);gap:6px;padding:1px 0 0}
+.wa-voice-pic{width:34px;height:34px;font-size:12px}
+.wa-voice-mic{width:14px;height:14px}
+.wa-voice-play{width:28px;height:28px}
+.wa-voice-play svg{width:19px;height:19px}
+.wa-voice-bars{height:17px;gap:1.5px}
+.wa-voice-time{font-size:10.5px}
+@media(max-width:899px){.wa-voice{width:min(224px,62vw)}}
 </style></head>
 <body>
 
@@ -479,7 +574,6 @@ main{max-width:1180px;padding:14px}
     <div class="header-actions">
       <button id="push-btn" class="btn btn-ghost" type="button" hidden>Notification ON karein</button>
       <button id="install-btn" class="btn btn-ghost" type="button">App install karein</button>
-      <button id="sound-test-btn" class="btn btn-ghost" type="button">Awaz test karein</button>
       <div class="header-logout"><button id="logout-btn" class="btn btn-ghost" type="button">Logout</button></div>
     </div>
   </header>
@@ -572,6 +666,6 @@ main{max-width:1180px;padding:14px}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=31b"></script>
+<script src="app.js?v=31d"></script>
 </body>
 </html>
