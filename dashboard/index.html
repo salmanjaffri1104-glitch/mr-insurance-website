@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="logo.png?v=2" type="image/png">
 <link rel="stylesheet" href="styles.css?v=4">
-<style>.password-field{position:relative}.password-field input{width:100%;padding-right:44px;box-sizing:border-box}.password-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;width:36px;height:36px;padding:6px}.password-eye svg{width:22px;height:22px}
+<style>.password-field{position:relative}.password-field input{width:100%;padding-right:44px;box-sizing:border-box}.password-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;width:36px;height:36px;padding:6px}.password-eye svg{width:22px;height:22px;display:block}.password-eye .eye-closed{display:none}.password-field.show .eye-open{display:none}.password-field.show .eye-closed{display:block}.password-field input::-ms-reveal,.password-field input::-ms-clear{display:none}
 /* ---- Inbox WhatsApp-style chat (v30) ---- */
 .wa-list{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .wa-search{margin-bottom:10px}.wa-search input{width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid #d1d7db;border-radius:24px;font-size:15px;background:#fff;outline:none}.wa-search input:focus{border-color:#008069}
@@ -693,7 +693,7 @@ html{scrollbar-gutter:stable}
 /* Taaza-code check (v31k): purani cache wali file chal rahi ho to
    khud taaza page le aao. app-version.json hamesha network se. */
 (function(){try{
-  var MINE='31m';
+  var MINE='31n';
   if(sessionStorage.getItem('mi-fresh')===MINE)return;
   fetch('app-version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(j&&j.frontend&&j.frontend!==MINE){sessionStorage.setItem('mi-fresh',MINE);
@@ -836,6 +836,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=31m"></script>
+<script src="app.js?v=31n"></script>
 </body>
 </html>
