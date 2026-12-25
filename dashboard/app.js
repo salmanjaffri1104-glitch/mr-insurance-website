@@ -818,19 +818,32 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
+  var WA_DIN = ['Itwar', 'Peer', 'Mangal', 'Budh', 'Jumerat', 'Jumma', 'Hafta'];
+  var WA_MAH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function waFullDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return fmtDate(waDayKey(iso));
+    return WA_DIN[d.getDay()] + ', ' + d.getDate() + ' ' + WA_MAH[d.getMonth()] + ' ' + d.getFullYear();
+  }
   function waDayLabel(iso) {
     var key = waDayKey(iso), today = todayLocal();
-    if (key === today) return 'Aaj';
+    if (key === today) return 'Aaj — ' + waFullDate(iso);
     var y = new Date(); y.setDate(y.getDate() - 1);
     var yKey = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
-    if (key === yKey) return 'Kal';
-    return fmtDate(key);
+    if (key === yKey) return 'Kal — ' + waFullDate(iso);
+    return waFullDate(iso);
+  }
+  // Har message ke neeche din, date aur waqt (Ali, 25 Dec 2026)
+  function waStamp(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return waClock(iso);
+    return WA_DIN[d.getDay()] + ' ' + d.getDate() + ' ' + WA_MAH[d.getMonth()] + ', ' + waClock(iso);
   }
 
   function waListTime(iso) {
     if (!iso) return '';
     var label = waDayLabel(iso);
-    return label === 'Aaj' ? waClock(iso) : label;
+    return label.indexOf('Aaj') === 0 ? waClock(iso) : label;
   }
 
   function waInitials(name) {
@@ -1242,7 +1255,7 @@
     var n = Number(seed || 7);
     for (var i = 0; i < 26; i++) {
       n = (n * 9301 + 49297) % 233280;
-      var h = 5 + Math.round((n / 233280) * 17);
+      var h = 3 + Math.round((n / 233280) * 10);
       out += '<span style="height:' + h + 'px"></span>';
     }
     return out;
@@ -1572,7 +1585,7 @@
       var out = m.direction === 'out';
       html += '<div class="wa-row ' + (out ? 'out' : 'in') + '">' +
         (selectMode ? '<input type="checkbox" class="inbox-check wa-check" value="' + m.id + '">' : '') +
-        '<div class="wa-bubble ' + (out ? 'out' : 'in') + '" data-wa-bubble="' + m.id + '">' +
+        '<div class="wa-bubble ' + (out ? 'out' : 'in') + (m.type === 'audio' ? ' wa-bubble-voice' : '') + '" data-wa-bubble="' + m.id + '">' +
         // WhatsApp jaisa chota teer (chevron): dabane se Delete ka menu
         // khulta hai. Mobile par bubble ko dair tak dabane (long-press)
         // se bhi wohi menu khulta hai. Select mode mein ye nahi dikhta,
@@ -1582,7 +1595,7 @@
         waBubbleBody(m, out
           ? { name: 'Mr Insurance', logo: true }
           : { name: name, waId: state.openThread }) +
-        '<span class="wa-time">' + esc(waClock(m.createdAt)) +
+        '<span class="wa-time">' + esc(waStamp(m.createdAt)) +
         (out ? ' ' + waTicks(m) : '') + '</span></div>' +
         (selectMode ? '<button class="btn btn-small wa-del-one" data-inbox-delete="' + m.id + '" type="button">Delete</button>' : '') +
         '</div>';

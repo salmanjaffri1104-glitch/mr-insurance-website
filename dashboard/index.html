@@ -624,6 +624,42 @@ html{scrollbar-gutter:stable}
   .app-header h1{font-size:14px}
   .header-actions .btn{padding:3px 8px;font-size:10.5px;min-height:22px}
 }
+
+/* v31g (Ali PC screenshot 25 Dec 13:31): Inbox darmiyan tang dabba tha.
+   styles.css mein main ki width band hai, max-width:none se width nahi
+   badalti thi. PC par Inbox poori screen chaura: list left, chat right. */
+@media(min-width:900px){
+  body.wa-inbox-active #app:not([hidden]){width:100%;max-width:none;margin:0}
+  body.wa-inbox-active main{width:100%;max-width:none;margin:0;align-self:stretch}
+  body.wa-inbox-active #tab-inbox,
+  body.wa-inbox-active #list-inbox{width:100%;max-width:none;margin:0}
+  body.wa-inbox-active .wa-desktop{width:100%;max-width:none;margin:0;
+    grid-template-columns:400px minmax(0,1fr)}
+}
+
+/* v31h (Ali, 25 Dec 13:33): voice WhatsApp jitna simta, chaura nahi.
+   PC 200px, mobile 178px; tasveer/naam chhoti, waveform patli. */
+.wa-bubble-voice{padding:5px 8px 4px}
+.wa-bubble-voice .wa-sender{margin-bottom:2px}
+.wa-bubble-voice .wa-sender-avatar{width:16px;height:16px;font-size:8px}
+.wa-bubble-voice .wa-sender-name{font-size:11px}
+.wa-voice{width:min(200px,56vw);gap:6px;padding:1px 0 0}
+.wa-voice-pic{width:28px;height:28px;font-size:10.5px}
+.wa-voice-mic{width:12px;height:12px;border-width:1.5px}
+.wa-voice-mic svg{width:7px;height:7px}
+.wa-voice-play{width:22px;height:22px}
+.wa-voice-play svg{width:15px;height:15px}
+.wa-voice-bars{height:14px;gap:1px}
+.wa-voice-bars span{min-width:1.5px;border-radius:1px}
+.wa-voice-time{font-size:10px}
+.wa-time{font-size:10px}
+@media(max-width:899px){
+  .wa-voice{width:min(178px,54vw);gap:5px}
+  .wa-voice-pic{width:26px;height:26px}
+  .wa-voice-play{width:20px;height:20px}
+  .wa-voice-play svg{width:14px;height:14px}
+  .wa-voice-bars{height:13px}
+}
 </style></head>
 <body>
 
@@ -759,6 +795,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=31f"></script>
+<script src="app.js?v=31h"></script>
 </body>
 </html>
