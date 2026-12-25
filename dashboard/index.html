@@ -201,8 +201,8 @@ main{max-width:1180px;padding:14px}
 .wa-chat{border-radius:18px;box-shadow:0 4px 18px rgba(29,43,36,.16)}
 .wa-chat-head{background:linear-gradient(120deg,var(--mi-green),var(--mi-green2));border-bottom:2px solid var(--mi-gold);padding:10px 12px}
 .wa-admin-row{background:#eef6f1}
-.wa-messages{scroll-behavior:smooth;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-.wa-row{content-visibility:auto;contain-intrinsic-size:auto 52px}
+.wa-messages{scroll-behavior:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.wa-row{/* content-visibility hata diya: scrollHeight badalne se chat jump karti thi (v30z) */}
 .wa-bubble{border-radius:14px}
 .wa-bubble.in{border-top-left-radius:2px}
 .wa-bubble.out{background:#dcf5d8;border-top-right-radius:2px}
@@ -393,6 +393,6 @@ main{max-width:1180px;padding:14px}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=30y"></script>
+<script src="app.js?v=30z"></script>
 </body>
 </html>

@@ -511,7 +511,8 @@
     }
   }
   async function subscribePush() {
-    var reg = await navigator.serviceWorker.register('sw.js');
+    var reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    if (reg.update) reg.update().catch(function () {});
     await navigator.serviceWorker.ready;
     var sub = await reg.pushManager.getSubscription();
     if (!sub) {
@@ -789,7 +790,7 @@
       state.threadHasMore = !!d.hasMore;
       renderInbox();
       var nb = $('wa-messages');
-      if (nb) nb.scrollTop = oldTop + (nb.scrollHeight - oldHeight);
+      if (nb) { nb.style.scrollBehavior = 'auto'; nb.scrollTop = oldTop + (nb.scrollHeight - oldHeight); }
     } catch (e) {
       if (e.message !== 'unauthorized') toast(e.message);
     }
@@ -1518,6 +1519,42 @@
     return html;
   }
 
+
+  // Chat ko pakka neeche rakhein (Ali, 25 Dec 2026 — v30z).
+  // Asal kharabi: CSS scroll-behavior:smooth ki wajah se scrollTop
+  // set karne par lambi animation chalti thi; darmiyan mein onscroll
+  // ne stick-bottom band kar diya, phir baad wale goBottom ruk gaye
+  // aur chat oopar hi reh gayi. Ab: programmatic scroll hamesha
+  // instant, aur stick halat sirf user ke apne scroll se badalti hai.
+  function waGoBottom() {
+    var box = $('wa-messages');
+    if (!box || !state.waStickBottom) return;
+    box.style.scrollBehavior = 'auto';
+    box.scrollTop = box.scrollHeight;
+  }
+  function waStickSoon() {
+    waGoBottom();
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () {
+        waGoBottom();
+        requestAnimationFrame(waGoBottom);
+      });
+    }
+    setTimeout(waGoBottom, 120);
+    setTimeout(waGoBottom, 450);
+    setTimeout(waGoBottom, 900);
+  }
+  // Keyboard khule/band ho ya screen ghume to neeche hi rahein.
+  if (window.visualViewport && !window.__miWaViewportHook) {
+    window.__miWaViewportHook = true;
+    window.visualViewport.addEventListener('resize', function () {
+      if (state.openThread && state.waStickBottom) waStickSoon();
+    });
+  }
+  window.addEventListener('resize', function () {
+    if (state.openThread && state.waStickBottom) waStickSoon();
+  });
+
   function renderInbox() {
     var desktop = window.matchMedia && window.matchMedia('(min-width: 900px)').matches;
     // Chat khuli ho to mobile par poori screen (WhatsApp jaisa):
@@ -1555,28 +1592,44 @@
     }
     var newBox = $('wa-messages');
     if (newBox) {
-      // User khud scroll kare to stick halat update ho: neeche aaye to
-      // naya message khud dikhe, oopar purane parhe to kheenchna band.
+      // Stick halat SIRF user ke apne scroll se badle (touch, wheel,
+      // scrollbar pakarna). Programmatic scroll ke onscroll se nahi —
+      // wohi purani kharabi thi.
+      var userScroll = false, userScrollTimer = null;
+      var markUser = function () {
+        userScroll = true;
+        clearTimeout(userScrollTimer);
+        userScrollTimer = setTimeout(function () { userScroll = false; }, 250);
+      };
+      newBox.addEventListener('touchmove', markUser, { passive: true });
+      newBox.addEventListener('wheel', markUser, { passive: true });
+      newBox.addEventListener('pointerdown', markUser);
       newBox.onscroll = function () {
+        if (!userScroll) return;
         state.waStickBottom =
           (newBox.scrollHeight - newBox.scrollTop - newBox.clientHeight < 160);
       };
+      // Tasveer/voice load ho to unchai barhti hai — neeche hi rahein.
+      newBox.addEventListener('load', function () {
+        if (state.waStickBottom) waStickSoon();
+      }, true);
+      newBox.addEventListener('loadedmetadata', function () {
+        if (state.waStickBottom) waStickSoon();
+      }, true);
+      // Box ki unchai badle (keyboard, composer bara) to neeche rahein.
+      if (window.ResizeObserver) {
+        if (state.waBoxObserver) state.waBoxObserver.disconnect();
+        state.waBoxObserver = new ResizeObserver(function () {
+          if (state.waStickBottom) waGoBottom();
+        });
+        state.waBoxObserver.observe(newBox);
+      }
       if (nearBottom) {
-        // Layout/media (tasveer, voice) load honay se unchai barhti hai,
-        // is liye aik dafa nahi, thodi dair baad bhi neeche le jayein —
-        // magar sirf jab tak user khud oopar na gaya ho.
-        var stickBox = newBox;
-        var goBottom = function () {
-          if (state.waStickBottom && document.body.contains(stickBox)) {
-            stickBox.scrollTop = stickBox.scrollHeight;
-          }
-        };
-        goBottom();
-        if (window.requestAnimationFrame) requestAnimationFrame(goBottom);
-        setTimeout(goBottom, 120);
-        setTimeout(goBottom, 450);
+        state.waStickBottom = true;
+        waStickSoon();
       } else {
         // Purane message parh rahe hain: wohi jagah wapas rakhein.
+        newBox.style.scrollBehavior = 'auto';
         newBox.scrollTop = prevTop;
       }
     }

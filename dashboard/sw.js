@@ -33,7 +33,22 @@ self.addEventListener('notificationclick', function (event) {
   );
 });
 // PWA install (desktop/mobile) ke liye fetch handler — data cache nahi,
-// sab network se seedha.
+// sab network se seedha. Dashboard ki apni files (page, app.js, sw.js)
+// hamesha no-store: purani cache wali file kabhi na chale, warna fix
+// upload ke baad bhi mobile par purana code chalta rehta hai
+// (Ali, 25 Dec 2026 — scroll fix nazar nahi aaya tha).
 self.addEventListener('fetch', function (event) {
-  event.respondWith(fetch(event.request));
+  var url = event.request.url;
+  var fresh = event.request.mode === 'navigate' ||
+    /\/dashboard\/(index\.html|app\.js|sw\.js|app-version\.json)(\?|$)/.test(url) ||
+    /\/dashboard\/?(\?|$)/.test(url);
+  if (fresh) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).catch(function () {
+        return fetch(event.request);
+      })
+    );
+  } else {
+    event.respondWith(fetch(event.request));
+  }
 });
