@@ -531,6 +531,13 @@ main{max-width:1180px;padding:14px}
 .wa-voice-bars{height:17px;gap:1.5px}
 .wa-voice-time{font-size:10.5px}
 @media(max-width:899px){.wa-voice{width:min(224px,62vw)}}
+
+/* v31e (Ali, 25 Dec 13:18): assign button mobile par katay nahi */
+@media(max-width:899px){
+  .wa-assign-row{flex-wrap:wrap}
+  .wa-assign-row select{flex:1 1 100%}
+  .wa-assign-row .btn{flex:1 1 0;text-align:center}
+}
 </style></head>
 <body>
 
@@ -666,6 +673,6 @@ main{max-width:1180px;padding:14px}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=31d"></script>
+<script src="app.js?v=31e"></script>
 </body>
 </html>

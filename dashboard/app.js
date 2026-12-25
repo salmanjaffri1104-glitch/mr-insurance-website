@@ -1045,7 +1045,20 @@
   // tasveer/video load ho, poori chat aik saath na khinche.
   function hydrateWaMedia() {
     document.querySelectorAll('.wa-voice-audio').forEach(wireWaVoice);
-    var els = document.querySelectorAll('[data-wa-media]');
+    // Voice audio display:none hai — IntersectionObserver usay kabhi
+    // nahi dekhta, src lagta hi nahi tha, duration 0:00 rehta tha
+    // (Ali screenshot 25 Dec 13:18). Voice file chhoti hoti hai,
+    // foran load karke asal duration dikhayein.
+    var voiceIds = {};
+    document.querySelectorAll('.wa-voice-audio').forEach(function (el) {
+      var id = el.getAttribute('data-wa-media');
+      if (id) voiceIds[id] = true;
+    });
+    Object.keys(voiceIds).forEach(function (id) {
+      if (waMediaUrls[id]) applyWaMedia(id, waMediaUrls[id]);
+      else hydrateOneMedia(id);
+    });
+    var els = document.querySelectorAll('[data-wa-media]:not(.wa-voice-audio)');
     if (!('IntersectionObserver' in window)) {
       var ids = {};
       els.forEach(function (el) { ids[el.getAttribute('data-wa-media')] = true; });
