@@ -257,6 +257,185 @@ main{max-width:1180px;padding:14px}
 .wa-pane-chat .wa-messages{height:min(56dvh,620px)}
 .wa-pane-chat .wa-back{display:none}
 }
+
+/* ---- WhatsApp Web interface v31 (Ali, 25 Dec 2026) ----
+   Laptop: list left poori unchai, chat right poori screen,
+   header saaf aik line, composer neeche. Voice chhota player,
+   har message par naam + tasveer. Sabz-sunehri theme wohi. */
+.wa-sender{display:flex;align-items:center;gap:7px;margin:0 0 4px}
+.wa-sender-avatar{width:26px;height:26px;font-size:11px}
+.wa-avatar-logo{object-fit:cover;background:#fff}
+.wa-sender-name{font-size:12.5px;font-weight:700;color:var(--mi-green2)}
+.wa-bubble.out .wa-sender-name{color:#0b6b4a}
+.wa-voice{display:flex;align-items:center;gap:9px;width:min(300px,72vw);padding:3px 2px 1px}
+.wa-voice-avatar{position:relative;flex:0 0 auto;line-height:0}
+.wa-voice-pic{width:44px;height:44px;font-size:15px}
+.wa-voice-mic{position:absolute;right:-3px;bottom:-3px;width:19px;height:19px;border-radius:50%;background:#00a884;color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.wa-bubble.out .wa-voice-mic{border-color:#dcf5d8}
+.wa-voice-mic svg{width:11px;height:11px;display:block}
+.wa-voice-play{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:none;background:none;color:#54656f;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.wa-voice-play:hover{background:rgba(0,0,0,.06);color:var(--mi-green)}
+.wa-voice-play svg{width:26px;height:26px;display:block}
+.wa-voice-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wa-voice-bars{display:flex;align-items:center;gap:2px;height:24px}
+.wa-voice-bars span{flex:1;min-width:2px;border-radius:2px;background:#b6c2c9}
+.wa-voice-bars span.played{background:#00a884}
+.wa-voice-time{font-size:11.5px;color:#667781}
+.wa-voice-audio{display:none}
+@media(min-width:900px){
+  body.wa-inbox-active main{max-width:none;padding:0}
+  #tab-inbox .muted{display:none}
+  .wa-desktop{display:grid;grid-template-columns:400px 1fr;gap:0;align-items:stretch;
+    height:calc(100dvh - 158px);min-height:500px;background:#fff;
+    border-top:1px solid #e3ddc8}
+  .wa-pane-list{height:100%;max-height:none;overflow-y:auto;overscroll-behavior:contain;
+    border-right:1px solid #e9edef;padding:12px;background:#fff}
+  .wa-pane-list .wa-filter-tabs,.wa-pane-list .wa-search{position:sticky;z-index:5;background:#fff}
+  .wa-pane-list .wa-filter-tabs{top:-12px;padding:12px 0 8px;margin-bottom:0}
+  .wa-pane-list .wa-search{top:38px;padding:4px 0 10px;margin-bottom:0}
+  .wa-pane-list .wa-list{border-radius:0;box-shadow:none}
+  .wa-pane-chat{height:100%;min-width:0;display:flex}
+  .wa-pane-chat .wa-chat{flex:1;height:100%;border-radius:0;box-shadow:none;min-width:0}
+  .wa-pane-chat .wa-messages{flex:1;height:auto;min-height:0;padding:18px 7%}
+  .wa-pane-chat .wa-bubble{max-width:min(62%,640px)}
+  .wa-pane-empty{flex:1;display:flex;align-items:center;justify-content:center;border-radius:0;box-shadow:none}
+  /* Header aik saaf line: naam left, chhote button right */
+  .wa-pane-chat .wa-chat-head{flex-direction:row;align-items:center;gap:12px;padding:8px 16px}
+  .wa-pane-chat .wa-chat-head-main{flex:1;min-width:0}
+  .wa-pane-chat .wa-chat-head-actions{flex-wrap:nowrap;gap:6px;flex:0 0 auto}
+  .wa-pane-chat .wa-chat-head-actions .btn,
+  .wa-pane-chat .wa-chat-head-actions .wa-copy-number{
+    flex:0 0 auto;min-height:32px;padding:5px 12px;font-size:12.5px;border-radius:999px}
+  .wa-pane-chat .wa-admin-row{padding:6px 16px;font-size:13px}
+  .wa-pane-chat .wa-composer{padding:10px 16px 8px}
+  .wa-pane-chat .wa-composer-hint{text-align:left}
+}
+@media(max-width:899px){
+  .wa-voice{width:min(280px,70vw)}
+}
+
+/* ---- Mobile WhatsApp polish v31a (Ali screenshot 25 Dec 13:03) ----
+   Header ke bare button chhote aik line mein, Lead/SR assign line
+   compact, chat ko zyada jagah. Voice/document chhote khubsurat.
+   Message press karke rakho to menu (app.js long-press), laptop
+   par chevron arrow wohi. */
+@media(max-width:899px){
+  .wa-chat-head{padding:7px 10px;gap:6px}
+  .wa-chat-head-main{gap:8px}
+  .wa-chat-head .wa-avatar{width:36px;height:36px;font-size:13px}
+  .wa-chat-title b{font-size:15.5px;line-height:1.2}
+  .wa-client-number{font-size:12px;line-height:1.25}
+  .wa-back{width:34px;height:34px;min-width:34px;min-height:34px;padding:6px;flex:0 0 auto}
+  .wa-chat-head-actions{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+  .wa-chat-head-actions::-webkit-scrollbar{display:none}
+  .wa-chat-head-actions .btn,.wa-chat-head-actions .wa-copy-number{
+    flex:0 0 auto;min-height:28px;padding:4px 11px;font-size:11.5px;
+    border-radius:999px;line-height:1.2}
+  .wa-admin-row{padding:5px 10px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;font-size:12px}
+  .wa-admin-row::-webkit-scrollbar{display:none}
+  .wa-admin-row .tag{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:3px 9px}
+  .wa-assign-row{flex-wrap:nowrap;flex:0 0 auto}
+  .wa-assign-row select{max-width:132px;padding:4px 6px;font-size:12px;border-radius:999px}
+  .wa-assign-row .btn{flex:0 0 auto;min-height:28px;padding:4px 10px;font-size:11.5px;border-radius:999px;white-space:nowrap}
+  .wa-blocked-banner{padding:6px 10px;font-size:12.5px}
+  .wa-select-bar{padding:6px 10px;font-size:13px}
+  body.wa-chat-open .wa-messages{padding:10px 8px}
+  .wa-row{margin:2px 0}
+  .wa-bubble{max-width:84%;padding:6px 8px 4px;font-size:14.5px;line-height:1.38;border-radius:10px}
+  .wa-bubble.in{border-top-left-radius:2px}
+  .wa-bubble.out{border-top-right-radius:2px}
+  .wa-sender{gap:5px;margin:0 0 3px}
+  .wa-sender-avatar{width:20px;height:20px;font-size:9px}
+  .wa-sender-name{font-size:11.5px}
+  .wa-auto-tag{font-size:10.5px}
+  .wa-time{font-size:10.5px;margin-top:1px}
+  .wa-voice{width:min(238px,66vw);gap:7px;padding:2px 0 0}
+  .wa-voice-pic{width:38px;height:38px;font-size:13px}
+  .wa-voice-mic{width:16px;height:16px}
+  .wa-voice-play{width:32px;height:32px}
+  .wa-voice-play svg{width:22px;height:22px}
+  .wa-voice-bars{height:20px}
+  .wa-voice-time{font-size:10.5px}
+  .wa-doc{min-width:min(232px,62vw);gap:8px;padding:3px 0}
+  .wa-doc-icon{width:34px;height:34px}
+  .wa-doc-icon svg{width:17px;height:17px}
+  .wa-doc-main b{font-size:13px}
+  .wa-doc-main small{font-size:11px}
+  .wa-doc-arrow{width:28px;height:28px;border-width:1.5px}
+  .wa-doc-arrow svg{width:15px;height:15px}
+  .wa-img,.wa-video{max-width:min(260px,68vw);border-radius:8px}
+  .wa-msg-menu{min-width:190px;border-radius:14px;padding:5px}
+  .wa-msg-menu-item{padding:12px 13px;font-size:15px;border-radius:10px}
+  body.wa-chat-open .wa-composer{padding:7px 8px 9px}
+  body.wa-chat-open .wa-composer textarea{min-height:46px;padding:12px 16px}
+}
+
+/* ---- Oopar hissa chhota + search nishan v31b (Ali, 25 Dec 13:05) ----
+   Search ka sirf gol nishan, tap karo to search khule (WhatsApp
+   jaisa). Sab/Unread/Read aur Aaj/Clients/SR Team/Inbox chhote
+   aur oopar. Logout Awaz test ke neeche center mein. SR badlein/
+   Assign hata dein barabar. Back option har jagah nazar aaye. */
+.app-header{padding:8px 14px}
+.app-header h1{font-size:18px;margin:0;line-height:1.25}
+.header-date,.header-role,.push-status{font-size:12px;margin:1px 0 0;line-height:1.35}
+.header-actions{gap:6px;justify-content:center}
+.header-actions .btn{padding:6px 13px;font-size:12.5px;min-height:30px}
+.header-logout{flex:1 1 100%;text-align:center}
+.header-logout .btn{padding:5px 18px;font-size:12.5px}
+.tabs{padding:6px 10px;gap:6px}
+.tab{padding:6px 15px;font-size:13.5px}
+.wa-list-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.wa-list-top .wa-filter-tabs{flex:1;min-width:0;margin-bottom:0}
+.wa-filter-tabs{gap:6px}
+.wa-filter-tab{padding:5px 13px;font-size:12.5px;min-height:28px}
+.wa-filter-tab .wa-unread-badge{min-width:17px;height:17px;font-size:11px;padding:0 5px}
+.wa-search-btn{flex:0 0 auto;width:34px;height:34px;border-radius:50%;
+  border:1.5px solid #d8d2ba;background:#fff;color:var(--mi-green);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.wa-search-btn svg{width:18px;height:18px;display:block}
+.wa-search-btn.active{background:linear-gradient(180deg,var(--mi-green2),var(--mi-green));
+  color:#fff;border-color:var(--mi-gold)}
+.wa-search{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.wa-search input{flex:1;min-width:0;padding:9px 14px;font-size:14px}
+.wa-search-close{flex:0 0 auto;width:32px;height:32px;border-radius:50%;border:none;
+  background:#f0f2f5;color:#54656f;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;padding:0}
+.wa-search-close svg{width:16px;height:16px;display:block}
+/* SR badlein / Assign hata dein barabar, aik line saaf */
+.wa-admin-row{align-items:center;gap:6px}
+.wa-assign-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.wa-assign-row select,.wa-assign-row .btn{min-height:30px;box-sizing:border-box;
+  padding:5px 11px;font-size:12.5px;border-radius:999px;white-space:nowrap;line-height:1.2}
+.wa-admin-row .tag{min-height:30px;box-sizing:border-box;display:inline-flex;
+  align-items:center;padding:5px 11px;font-size:12.5px}
+/* Back option pakka nazar aaye — laptop par bhi */
+.wa-back{display:flex!important;width:38px;height:38px;min-width:38px;min-height:38px;
+  padding:8px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.45)}
+.wa-back svg{width:21px;height:21px}
+.wa-back:hover{background:rgba(255,255,255,.35)}
+@media(min-width:900px){
+  .wa-desktop{height:calc(100dvh - 132px)}
+  .wa-pane-list .wa-list-top{position:sticky;top:-12px;z-index:5;background:#fff;
+    padding:12px 0 8px;margin-bottom:0}
+  .wa-pane-list .wa-search{top:34px}
+}
+@media(max-width:899px){
+  .app-header{padding:8px 10px}
+  .app-header h1{font-size:16.5px}
+  .header-actions .btn{padding:5px 11px;font-size:12px}
+  .tabs{padding:5px 8px}
+  .tab{padding:5px 13px;font-size:13px}
+  .wa-back{width:36px;height:36px;min-width:36px;min-height:36px}
+  .wa-assign-row select{max-width:128px}
+}
+
+@media(min-width:900px){
+  .wa-pane-list .wa-filter-tabs{position:static;padding:0}
+}
+@media(max-width:899px){
+  .app-header{flex-wrap:wrap}
+  .header-actions{flex:1 1 100%;justify-content:center}
+}
 </style></head>
 <body>
 
@@ -301,7 +480,7 @@ main{max-width:1180px;padding:14px}
       <button id="push-btn" class="btn btn-ghost" type="button" hidden>Notification ON karein</button>
       <button id="install-btn" class="btn btn-ghost" type="button">App install karein</button>
       <button id="sound-test-btn" class="btn btn-ghost" type="button">Awaz test karein</button>
-      <button id="logout-btn" class="btn btn-ghost" type="button">Logout</button>
+      <div class="header-logout"><button id="logout-btn" class="btn btn-ghost" type="button">Logout</button></div>
     </div>
   </header>
 
@@ -393,6 +572,6 @@ main{max-width:1180px;padding:14px}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=30z"></script>
+<script src="app.js?v=31b"></script>
 </body>
 </html>
