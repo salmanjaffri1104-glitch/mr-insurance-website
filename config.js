@@ -1,12 +1,7 @@
 // Mr Insurance Dashboard — frontend settings
-// ---------------------------------------------------------------------------
-// STEP 2 of the deploy guide: after `wrangler deploy`, paste the Worker URL
-// it prints (https://mr-insurance-dashboard-api.<your-name>.workers.dev)
-// between the quotes below. Nothing else in this file needs to change.
-//
-// SECURITY: there is NO password in this file. The password is typed by the
-// owner on the login screen, checked once by the Worker, and kept only in
-// this browser tab's session memory (sessionStorage). Closing the tab logs out.
+// Same-origin API (24 Dec 2026 raat): mobile se api.mrinsurance.pk
+// fetch rukta tha. app.js pehle mrinsurance.pk/dashboard/api
+// (Cloudflare route) try karta hai, fail ho to api.mrinsurance.pk.
 window.APP_CONFIG = {
-  API_BASE: "https://api.mrinsurance.pk"
+  API_BASE: "https://mrinsurance.pk/dashboard"
 };
