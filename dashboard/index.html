@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0b2a5b">
+<meta name="theme-color" content="#0b4d36">
 <meta name="description" content="Mr Insurance — Team WhatsApp Dashboard. Premium due reminders for Ali Salman and his State Life team.">
 <title>Mr Insurance Dashboard</title>
 <link rel="manifest" href="manifest.json">
@@ -32,6 +32,9 @@
 .wa-chat-title{flex:1;min-width:0;display:flex;flex-direction:column}
 .wa-chat-title b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wa-chat-title span{font-size:12px;opacity:.85}
+.wa-chat-number-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wa-copy-number{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer;min-height:28px}
+.wa-copy-number:active{background:rgba(255,255,255,.35)}
 .wa-head-btn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4)}
 .wa-admin-row{background:#e7f6f0;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .wa-assign-row{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -46,7 +49,7 @@
 .wa-msg-menu-btn{position:absolute;top:2px;right:2px;width:22px;height:22px;border:none;background:none;color:#667781;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;opacity:0}
 .wa-msg-menu-btn svg{width:18px;height:18px;display:block}
 .wa-bubble:hover .wa-msg-menu-btn,.wa-msg-menu-btn:focus-visible{opacity:1;background:rgba(0,0,0,.06)}
-@media (hover:none){.wa-msg-menu-btn{opacity:.55}}
+@media (hover:none){.wa-msg-menu-btn{opacity:0;pointer-events:none}}
 .wa-msg-menu{position:fixed;z-index:60;background:#fff;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:6px;min-width:170px}
 .wa-msg-menu[hidden]{display:none}
 .wa-msg-menu-item{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;cursor:pointer;padding:10px 12px;border-radius:8px;font-size:15px;font-family:inherit;color:#111b21;text-align:left}
@@ -64,8 +67,19 @@
 .wa-sticker{display:block;width:160px;height:160px;max-width:100%;object-fit:contain}
 .wa-video{display:block;max-width:100%;max-height:320px;border-radius:6px;background:#000}
 .wa-audio{display:block;width:260px;max-width:100%;margin-top:4px}
-.wa-doc{display:flex;flex-direction:column;gap:2px;color:#027eb5;text-decoration:none;font-weight:600;word-break:break-all}
-.wa-doc span{font-size:12px;font-weight:400;color:#667781}
+.wa-doc{display:flex;align-items:center;gap:10px;color:#111b21;text-decoration:none;min-width:min(260px,64vw);padding:4px 2px;cursor:pointer;-webkit-touch-callout:none}
+.wa-doc-icon{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:#e53935;color:#fff;display:flex;align-items:center;justify-content:center}
+.wa-doc-icon svg{width:20px;height:20px;display:block}
+.wa-doc-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.wa-doc-main b{font-size:14px;font-weight:600;word-break:break-all}
+.wa-doc-main small{font-size:12px;color:#667781}
+.wa-doc-arrow{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:2px solid #00a884;color:#00a884;display:flex;align-items:center;justify-content:center}
+.wa-doc-arrow svg{width:18px;height:18px;display:block}
+.wa-doc:active .wa-doc-arrow{background:#00a884;color:#fff}
+.wa-client-number{cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.7);text-underline-offset:3px;padding:2px 4px;border-radius:6px;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.wa-client-number:active{background:rgba(255,255,255,.3)}
+.wa-bubble{-webkit-touch-callout:none}
+.wa-bubble-pressed{filter:brightness(.94)}
 .wa-reaction{font-size:28px;line-height:1.2}
 .wa-map-link{display:inline-block;margin-top:4px;color:#027eb5;font-weight:600;text-decoration:none}
 .wa-loc-card{display:block;width:min(280px,72vw);text-decoration:none;color:#111b21;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
@@ -142,6 +156,73 @@
 .header-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .wa-composer-hint{font-size:12px;color:#667781;margin-top:6px;text-align:center}
 @media (max-width:640px){.wa-bubble{max-width:86%}.wa-messages{height:min(62dvh,560px)}}
+
+/* ---- Professional redesign v30t (Ali, 25 Dec 2026) ----
+   Website/digital-card jaisi sabz + sunehri theme, khoobsurat
+   gol button, poori screen, smooth scroll. */
+:root{--mi-green:#0b4d36;--mi-green2:#0e6b4a;--mi-gold:#c9a227;--mi-gold2:#e8d9a0;--mi-cream:#f7f5ee;--mi-ink:#1d2b24}
+html{scroll-behavior:smooth}
+body{background:var(--mi-cream);color:var(--mi-ink);overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+.login-screen{background:linear-gradient(160deg,var(--mi-green) 0%,#06301f 100%)!important}
+.login-card{border-radius:22px;border-top:5px solid var(--mi-gold);box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.login-card h1{color:var(--mi-green)}
+.login-card input{border-radius:14px;padding:14px}
+.app-header{background:linear-gradient(120deg,var(--mi-green) 0%,var(--mi-green2) 100%);border-bottom:3px solid var(--mi-gold);padding:14px 16px;box-shadow:0 3px 14px rgba(11,77,54,.35)}
+.app-header h1{color:#fff;letter-spacing:.2px}
+.header-date{color:#cfe6da}.header-role{color:var(--mi-gold2)}
+.push-status{color:#cfe6da}
+.btn{border-radius:999px;padding:10px 18px;font-weight:700;transition:transform .08s ease,filter .15s ease;box-shadow:0 2px 8px rgba(11,77,54,.18)}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:linear-gradient(180deg,#e3bc3a,var(--mi-gold));color:#2a2000;border:1px solid #a8871d}
+.btn-primary:hover{filter:brightness(1.06)}
+.btn-ghost{background:rgba(255,255,255,.12);border:1.5px solid var(--mi-gold2);color:#fff}
+.modal-actions .btn-ghost,.card-actions .btn-ghost{background:#fff;color:var(--mi-green);border-color:var(--mi-green)}
+.btn-whatsapp{background:linear-gradient(180deg,#1eb85c,#128c4a);color:#fff}
+.btn-paid{background:linear-gradient(180deg,var(--mi-green2),var(--mi-green));color:#fff}
+.btn-small{padding:7px 14px}
+.tabs{position:sticky;top:0;z-index:20;background:rgba(247,245,238,.96);backdrop-filter:blur(6px);border-bottom:1px solid #e3ddc8;padding:8px 10px;gap:8px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:1.5px solid #d8d2ba;background:#fff;color:var(--mi-green);border-radius:999px;padding:9px 18px;font-weight:700;white-space:nowrap;transition:all .15s ease}
+.tab.active{background:linear-gradient(180deg,var(--mi-green2),var(--mi-green));color:#fff;border-color:var(--mi-gold);box-shadow:0 3px 10px rgba(11,77,54,.35)}
+main{max-width:1180px;padding:14px}
+.summary-card,.client-card,.sr-card,.history-item{border-radius:18px;border:1px solid #e6e0cb;box-shadow:0 3px 12px rgba(29,43,36,.07);content-visibility:auto;contain-intrinsic-size:auto 120px}
+.summary-card .num{color:var(--mi-green)}
+.client-card{border-left:6px solid var(--mi-green)}
+.client-amount{color:var(--mi-green)}
+.clients-toolbar input,.clients-toolbar select{border-radius:999px;padding:11px 16px;border:1.5px solid #d8d2ba}
+.wa-list{border-radius:18px;box-shadow:0 3px 14px rgba(29,43,36,.1)}
+.wa-contact{padding:13px 14px;content-visibility:auto;contain-intrinsic-size:auto 74px}
+.wa-contact:active{background:#eef6f1}
+.wa-search input{border:1.5px solid #d8d2ba;padding:12px 16px}
+.wa-search input:focus{border-color:var(--mi-green2);box-shadow:0 0 0 3px rgba(14,107,74,.15)}
+.wa-filter-tab{border-radius:999px;padding:8px 18px;border:1.5px solid #d8d2ba;font-weight:600}
+.wa-filter-tab.active{background:linear-gradient(180deg,var(--mi-green2),var(--mi-green));border-color:var(--mi-gold)}
+.wa-chat{border-radius:18px;box-shadow:0 4px 18px rgba(29,43,36,.16)}
+.wa-chat-head{background:linear-gradient(120deg,var(--mi-green),var(--mi-green2));border-bottom:2px solid var(--mi-gold);padding:10px 12px}
+.wa-admin-row{background:#eef6f1}
+.wa-messages{scroll-behavior:smooth;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.wa-row{content-visibility:auto;contain-intrinsic-size:auto 52px}
+.wa-bubble{border-radius:14px}
+.wa-bubble.in{border-top-left-radius:2px}
+.wa-bubble.out{background:#dcf5d8;border-top-right-radius:2px}
+.wa-send{background:linear-gradient(180deg,#12b981,#008069);box-shadow:0 3px 10px rgba(0,128,105,.4)}
+.wa-composer{background:#efe9dc}
+.wa-composer textarea{border-radius:24px}
+.toast{background:var(--mi-green);border:1.5px solid var(--mi-gold);border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.modal-card{border-radius:20px;border-top:5px solid var(--mi-gold)}
+.modal-card h2{color:var(--mi-green)}
+@media (max-width:640px){
+  main{padding:10px 8px 16px}
+  .app-header{padding:12px}
+  .app-header h1{font-size:18px}
+  .header-actions .btn{padding:8px 13px;font-size:13px}
+  /* Chat poori screen par — composer neeche chipka rahe */
+  #tab-inbox .muted{display:none}
+  .wa-chat{height:calc(100dvh - 196px);min-height:420px;border-radius:14px}
+  .wa-messages{flex:1;height:auto;min-height:0}
+  .wa-list{max-height:calc(100dvh - 250px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .wa-bubble{max-width:88%}
+}
 </style></head>
 <body>
 
@@ -278,6 +359,6 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=30o"></script>
+<script src="app.js?v=30u"></script>
 </body>
 </html>

@@ -31,7 +31,7 @@
   var TOKEN_KEY = 'mi-dashboard-token';
 
   var state = { me: null, srs: [], clients: [], history: [], messages: [], conversations: [],
-    threadMessages: [], threadMeta: null, threadHasMore: false, inboxSearch: '', inboxFilter: 'all', dashboard: null, tab: 'aaj' };
+    threadMessages: [], threadMeta: null, threadHasMore: false, threadCache: {}, inboxSearch: '', inboxFilter: 'all', dashboard: null, tab: 'aaj' };
   // state.me = { role: 'admin'|'sr', srId, srName, srPhone } — set at login.
 
   // ---------- pure helpers (also unit-tested in Node) ----------------------
@@ -291,6 +291,16 @@
     return false;
   }
 
+  // Poll halka (Ali, 25 Dec 2026): kuch badla hi na ho to screen
+  // dobara na bane — yehi hilne/ajeeb lagne ki bari wajah thi.
+  var lastConvSig = '';
+  var lastConvSigById = {};
+  function convSig(c) {
+    return [c.waId, c.id, c.messageCount, c.unreadCount, c.blocked ? 1 : 0,
+      c.assignedSrId || '', c.status || ''].join('|');
+  }
+  function convsSignature(convs) { return (convs || []).map(convSig).join(';'); }
+
   async function pollInbox() {
     if (inboxPollBusy || !getToken()) return;
     inboxPollBusy = true;
@@ -298,11 +308,23 @@
       var d = await api('/api/wa-messages');
       var convs = d.conversations || d.messages || [];
       var hadNew = checkNewIncoming(convs);
+      var sig = convsSignature(convs);
+      var convChanged = sig !== lastConvSig;
+      var openChanged = false;
+      if (state.openThread) {
+        var oc = null;
+        convs.forEach(function (c) { if (c.waId === state.openThread) oc = c; });
+        openChanged = !oc || lastConvSigById[state.openThread] !== convSig(oc);
+      }
+      lastConvSig = sig;
+      lastConvSigById = {};
+      convs.forEach(function (c) { lastConvSigById[c.waId] = convSig(c); });
       state.conversations = convs;
       state.messages = convs;
-      cacheSave('conversations', convs);
+      if (convChanged) cacheSave('conversations', convs);
       var threadChanged = false;
-      if (state.openThread) threadChanged = await refreshOpenThread();
+      if (state.openThread && openChanged) threadChanged = await refreshOpenThread();
+      if (!convChanged && !threadChanged && !hadNew) { inboxPollBusy = false; return; }
       // Jawab likhte / select karte waqt screen dobara na banayein,
       // warna likha hua jawab ur jayega. Awaz phir bhi bajegi.
       if ((hadNew || threadChanged) && state.tab === 'inbox' && !userBusyInInbox()) renderInbox();
@@ -313,8 +335,13 @@
   function startInboxPolling() {
     if (inboxPollTimer) return;
     pollInbox();
+    var pollTick = 0;
     inboxPollTimer = setInterval(function () {
       if (document.visibilityState === 'hidden') return;
+      pollTick++;
+      // Inbox khula ho to har 10s, doosre tab par har 30s — awaz
+      // phir bhi aayegi, mobile par bojh kam parega.
+      if (state.tab !== 'inbox' && pollTick % 3 !== 0) return;
       pollInbox();
     }, 10000);
     window.addEventListener('online', pollInbox);
@@ -669,16 +696,25 @@
   }
 
   async function loadInbox() {
+    // Cache-first: purani chat list foran nazar aaye, fresh peeche se.
+    if (state.conversations.length && state.tab === 'inbox') renderInbox();
     var d = await api('/api/wa-messages');
-    state.conversations = d.conversations || d.messages || [];
-    state.messages = state.conversations;
-    cacheSave('conversations', state.conversations);
-    checkNewIncoming(state.conversations);
-    if (state.openThread) await refreshOpenThread();
-    renderInbox();
+    var convs = d.conversations || d.messages || [];
+    var sig = convsSignature(convs);
+    var changed = sig !== lastConvSig;
+    lastConvSig = sig;
+    lastConvSigById = {};
+    convs.forEach(function (c) { lastConvSigById[c.waId] = convSig(c); });
+    state.conversations = convs;
+    state.messages = convs;
+    if (changed) cacheSave('conversations', convs);
+    checkNewIncoming(convs);
+    var threadChanged = false;
+    if (state.openThread) threadChanged = await refreshOpenThread();
+    if (changed || threadChanged || !state.conversations.length) renderInbox();
   }
 
-  // Chat ki history page-page aati hai (aakhri 100 pehle, purane
+  // Chat ki history page-page aati hai (aakhri 50 pehle, purane
   // "Purane message" button se) — kul koi limit nahi, purani chat
   // kabhi ghayab nahi hogi (Ali, 24 Dec 2026).
   function mergeThreadMessages(incoming) {
@@ -690,15 +726,21 @@
       byId[m.id] = m;
     });
     state.threadMessages = waSortAsc(Object.keys(byId).map(function (k) { return byId[k]; }));
+    if (state.openThread) {
+      state.threadCache[state.openThread] = { messages: state.threadMessages,
+        hasMore: state.threadHasMore, meta: state.threadMeta };
+    }
     return changed;
   }
 
   async function loadThread(waId) {
-    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=100');
+    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=50');
     if (state.openThread !== waId) return;
     state.threadMessages = waSortAsc(d.messages || []);
     state.threadHasMore = !!d.hasMore;
     if (d.meta) state.threadMeta = d.meta;
+    state.threadCache[waId] = { messages: state.threadMessages,
+      hasMore: state.threadHasMore, meta: state.threadMeta };
     state.inboxScrollBottom = true;
     renderInbox();
   }
@@ -915,21 +957,43 @@
     return waMediaPromises[id];
   }
 
-  function hydrateWaMedia() {
-    var ids = {};
-    document.querySelectorAll('[data-wa-media]').forEach(function (el) {
-      ids[el.getAttribute('data-wa-media')] = true;
-    });
-    Object.keys(ids).forEach(function (id) {
+  var waMediaObserver = null;
+  function hydrateOneMedia(id) {
       ensureWaMediaUrl(id).then(function (url) { applyWaMedia(id, url); })
         .catch(function () {
           document.querySelectorAll('[data-wa-media="' + id + '"]').forEach(function (el) {
+            if (el.tagName === 'A') return; // document tap par khud download hoga
             var note = document.createElement('div');
             note.className = 'wa-media-note';
             note.textContent = 'Media load nahi hua.';
             if (el.parentNode) el.parentNode.replaceChild(note, el);
           });
         });
+  }
+
+  // Media lazy (Ali, 25 Dec 2026): sirf screen ke qareeb wali
+  // tasveer/video load ho, poori chat aik saath na khinche.
+  function hydrateWaMedia() {
+    var els = document.querySelectorAll('[data-wa-media]');
+    if (!('IntersectionObserver' in window)) {
+      var ids = {};
+      els.forEach(function (el) { ids[el.getAttribute('data-wa-media')] = true; });
+      Object.keys(ids).forEach(hydrateOneMedia);
+      return;
+    }
+    if (!waMediaObserver) {
+      waMediaObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          waMediaObserver.unobserve(en.target);
+          hydrateOneMedia(en.target.getAttribute('data-wa-media'));
+        });
+      }, { rootMargin: '500px 0px' });
+    }
+    els.forEach(function (el) {
+      var id = el.getAttribute('data-wa-media');
+      if (waMediaUrls[id]) { applyWaMedia(id, waMediaUrls[id]); return; }
+      waMediaObserver.observe(el);
     });
   }
 
@@ -962,9 +1026,17 @@
   // mangwayein. Popup blocker se bachne ke liye khali window pehle kholte
   // hain, URL milne par usi mein file lagti hai.
   async function openOrDownloadWaMedia(m, download) {
-    var win = download ? null : window.open('', '_blank');
+    // App ke andar blob download/open WebView mein nahi chalta tha
+    // (v2.0): native bridge file Downloads mein rakhta / kholta hai.
+    var bridge = window.MrInsuranceApp;
+    var nativeFn = bridge && (download ? bridge.downloadMedia : bridge.openMedia);
+    var win = (!nativeFn && !download) ? window.open('', '_blank') : null;
     try {
       var mediaId = m.mediaId || await fetchMissingWaMedia(m);
+      if (nativeFn) {
+        nativeFn.call(bridge, String(mediaId), waMediaFilename(m), m.mediaMime || '');
+        return;
+      }
       var url = await ensureWaMediaUrl(mediaId);
       if (download) {
         var a = document.createElement('a');
@@ -986,20 +1058,35 @@
   }
 
   async function copyWaText(text, okMsg) {
+    // App mein native clipboard pehle (WebView clipboard fail hota
+    // tha), phir browser clipboard, phir purana tareeqa — aik fail
+    // ho to doosra khud try hota hai.
+    try {
+      if (window.MrInsuranceApp && window.MrInsuranceApp.copyText &&
+          window.MrInsuranceApp.copyText(text)) {
+        toast(okMsg || 'Copy ho gaya.');
+        return;
+      }
+    } catch (e) {}
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
-      } else {
-        var ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
+        toast(okMsg || 'Copy ho gaya.');
+        return;
       }
-      toast(okMsg || 'Copy ho gaya.');
+      throw new Error('no clipboard');
+    } catch (e) {}
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = document.execCommand('copy');
+      ta.remove();
+      toast(ok ? (okMsg || 'Copy ho gaya.') : 'Copy nahi ho saka.');
     } catch (e) {
       toast('Copy nahi ho saka.');
     }
@@ -1095,33 +1182,42 @@
     if (media) {
       var cached = m.mediaId && waMediaUrls[m.mediaId] ? waMediaUrls[m.mediaId] : '';
       if (m.mediaId && m.type === 'sticker') {
-        html += '<img class="wa-sticker" data-wa-media="' + m.mediaId + '" alt="Sticker"' +
+        html += '<img loading="lazy" decoding="async" class="wa-sticker" data-wa-media="' + m.mediaId + '" alt="Sticker"' +
           (cached ? ' src="' + cached + '"' : '') + '>';
       } else if (m.mediaId && m.type === 'image') {
         html += '<a data-wa-media-link="' + m.mediaId + '" target="_blank" rel="noopener"' +
           (cached ? ' href="' + cached + '"' : '') + '>' +
-          '<img class="wa-img" data-wa-media="' + m.mediaId + '" alt="Tasveer"' +
+          '<img loading="lazy" decoding="async" class="wa-img" data-wa-media="' + m.mediaId + '" alt="Tasveer"' +
           (cached ? ' src="' + cached + '"' : '') + '></a>';
       } else if (m.mediaId && m.type === 'video') {
-        html += '<video class="wa-video" data-wa-media="' + m.mediaId + '" controls playsinline preload="metadata"' +
+        html += '<video class="wa-video" data-wa-media="' + m.mediaId + '" controls playsinline preload="none"' +
           (cached ? ' src="' + cached + '"' : '') + '></video>';
       } else if (m.mediaId && m.type === 'audio') {
         html += '<div class="wa-media">🎤 Voice message</div>' +
-          '<audio class="wa-audio" data-wa-media="' + m.mediaId + '" controls preload="metadata"' +
+          '<audio class="wa-audio" data-wa-media="' + m.mediaId + '" controls preload="none"' +
           (cached ? ' src="' + cached + '"' : '') + '></audio>';
       } else if (m.mediaId && m.type === 'document') {
-        // Document par tap = document khule (Ali, 24 Dec 2026).
-        // Download menu (chevron/long-press) se hota hai.
+        // Document par download ka teer (arrow) wazeh nazar aaye aur
+        // tap karte hi download shuru ho jaye — professional tareeqa
+        // (Ali, 25 Dec 2026). Kholein long-press menu se bhi hai.
         var fname = m.mediaName || body || 'Document';
-        html += '<a class="wa-doc" data-wa-media="' + m.mediaId + '" target="_blank" rel="noopener"' +
-          (cached ? ' href="' + cached + '"' : '') + '>📄 ' + esc(fname) +
-          '<span>Tap karke kholein</span></a>';
+        html += '<a class="wa-doc" data-wa-media="' + m.mediaId + '" data-wa-doc-download="1"' +
+          ' target="_blank" rel="noopener" title="Tap karein — download ho jayega"' +
+          (cached ? ' href="' + cached + '"' : '') + '>' +
+          '<span class="wa-doc-icon">' + WA_ICON.doc + '</span>' +
+          '<span class="wa-doc-main"><b>' + esc(fname) + '</b>' +
+          '<small>Tap karein — download ho jayega</small></span>' +
+          '<span class="wa-doc-arrow">' + WA_ICON.download + '</span></a>';
       } else if (m.graphMediaId && m.direction === 'in') {
         // File save nahi hui thi magar Meta id maujood hai — tap par
         // worker Meta se la kar khol dega.
         var fname2 = m.mediaName || media;
-        html += '<button class="wa-doc wa-doc-btn" data-wa-fetch-msg="' + m.id + '" type="button">' +
-          esc(fname2) + '<span>Tap karke kholein</span></button>';
+        html += '<button class="wa-doc wa-doc-btn" data-wa-fetch-msg="' + m.id + '" type="button"' +
+          ' title="Tap karein — download ho jayega">' +
+          '<span class="wa-doc-icon">' + WA_ICON.doc + '</span>' +
+          '<span class="wa-doc-main"><b>' + esc(fname2) + '</b>' +
+          '<small>Tap karein — download ho jayega</small></span>' +
+          '<span class="wa-doc-arrow">' + WA_ICON.download + '</span></button>';
       } else {
         html += '<div class="wa-media">' + esc(media) + '</div>';
         if (m.direction === 'in') {
@@ -1222,6 +1318,13 @@
     return msgs.length ? msgs[msgs.length - 1] : {};
   }
 
+  function copyClientNumber() {
+    var numCopy = String(state.openThread || '');
+    if (!numCopy) return;
+    if (/^92\d{10}$/.test(numCopy)) numCopy = '0' + numCopy.slice(2);
+    copyWaText(numCopy, 'Number copy ho gaya — paste karke call kar lein.');
+  }
+
   function renderInbox() {
     var el = $('list-inbox');
     if (!state.conversations.length && !state.openThread) {
@@ -1303,7 +1406,10 @@
     html += '<div class="wa-chat-head">' +
       '<button class="wa-back" id="inbox-back" type="button" aria-label="Wapas">' + WA_ICON.back + '</button>' +
       waAvatar(name, state.openThread) +
-      '<div class="wa-chat-title"><b>' + esc(name) + '</b><span>' + esc(state.openThread) + '</span></div>' +
+      '<div class="wa-chat-title"><b>' + esc(name) + '</b>' +
+      '<span class="wa-chat-number-row"><span class="wa-client-number" id="inbox-client-number" ' +
+      'role="button" tabindex="0" title="Number dabayein to copy ho jayega">' + esc(state.openThread) + '</span>' +
+      '<button class="wa-copy-number" id="inbox-copy-number" type="button">Number copy karein</button></span></div>' +
       (meta.blocked ? '<span class="wa-blocked-tag">Blocked</span>' : '') +
       '<button class="btn btn-small wa-head-btn" id="inbox-block-toggle" type="button">' +
       (meta.blocked ? 'Unblock' : 'Block') + '</button>' +
@@ -1661,7 +1767,7 @@
     } catch (e) {
       if (e && e.name === 'NotFoundError') toast('Is device mein mic nahi mila.');
       else if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
-        toast('Mic ki permission band hai. Browser ki site settings mein mic Allow karein, phir dobara dabayein.');
+        toast(window.MrInsuranceApp ? 'Mic ki permission band hai. Allow dabayein, phir mic dobara dabayein. Agar Allow na aaye: App info > Permissions > Microphone > Allow karein.' : 'Mic ki permission band hai. Browser ki site settings mein mic Allow karein, phir dobara dabayein.');
       } else toast('Mic nahi khula. Dobara koshish karein.');
       return;
     }
@@ -2244,10 +2350,29 @@
         else openWaMsgMenu(mid, msgMenuBtn.closest('.wa-bubble') || msgMenuBtn);
         return;
       }
+      // Document par tap = download shuru, tasveer par tap = khule
+      // (Ali, 25 Dec 2026). App mein native bridge, browser mein
+      // blob download — dono isi raste se.
+      var mediaAnchor = ev.target.closest('a[data-wa-media], a[data-wa-media-link]');
+      if (mediaAnchor) {
+        var bubbleEl = mediaAnchor.closest('[data-wa-bubble]');
+        var tapMsg = bubbleEl ? findThreadMsg(parseInt(bubbleEl.dataset.waBubble, 10)) : null;
+        if (tapMsg && tapMsg.mediaId) {
+          ev.preventDefault();
+          openOrDownloadWaMedia(tapMsg, !!mediaAnchor.dataset.waDocDownload);
+          return;
+        }
+      }
+      var locCard = ev.target.closest('a.wa-loc-card');
+      if (locCard && window.MrInsuranceApp && window.MrInsuranceApp.openExternal) {
+        ev.preventDefault();
+        window.MrInsuranceApp.openExternal(locCard.href);
+        return;
+      }
       var fetchBtn = ev.target.closest('[data-wa-fetch-msg]');
       if (fetchBtn) {
         var fm = findThreadMsg(parseInt(fetchBtn.dataset.waFetchMsg, 10));
-        if (fm) openOrDownloadWaMedia(fm, false);
+        if (fm) openOrDownloadWaMedia(fm, true);
         return;
       }
       var menuActionBtn = ev.target.closest('[data-wa-msg-action]');
@@ -2364,6 +2489,13 @@
       if (ev.target.id === 'year-back') { state.yearFilter = null; renderClients(); document.querySelector('[data-tab="aaj"]') && document.querySelector('[data-tab="aaj"]').click(); return; }
       var yb = ev.target.closest('[data-year]');
       if (yb) { state.yearFilter = yb.dataset.year; document.querySelector('[data-tab="clients"]') && document.querySelector('[data-tab="clients"]').click(); renderClients(); return; }
+      if (ev.target.closest('#inbox-copy-number') || ev.target.closest('#inbox-client-number')) {
+        // Number ko press karein ya button dabayein — copy ho jata hai
+        // (Ali, 25 Dec 2026). 92 wala number 0 se shuru karke copy
+        // hota hai taake dialer mein seedha paste ho jaye.
+        copyClientNumber();
+        return;
+      }
       if (ev.target.closest('#inbox-load-older')) { loadOlderThread(); return; }
       var filterTab = ev.target.closest('[data-inbox-filter]');
       if (filterTab) { state.inboxFilter = filterTab.dataset.inboxFilter; renderInbox(); return; }
@@ -2404,9 +2536,10 @@
         state.inboxSelectMode = false;
         state.inboxDraft = '';
         state.inboxFile = null;
-        state.threadMessages = [];
-        state.threadHasMore = false;
-        state.threadMeta = null;
+        var cachedThread = state.threadCache[state.openThread];
+        state.threadMessages = cachedThread ? cachedThread.messages : [];
+        state.threadHasMore = cachedThread ? cachedThread.hasMore : false;
+        state.threadMeta = cachedThread ? cachedThread.meta : null;
         state.conversations.forEach(function (c) {
           if (c.waId === state.openThread) { state.threadMeta = c; c.unreadCount = 0; }
         });
@@ -2484,9 +2617,26 @@
     var waPressTimer = null, waPressFired = false, waPressX = 0, waPressY = 0;
     function cancelWaPress() {
       if (waPressTimer) { clearTimeout(waPressTimer); waPressTimer = null; }
+      document.querySelectorAll('.wa-bubble-pressed').forEach(function (el) {
+        el.classList.remove('wa-bubble-pressed');
+      });
     }
     document.addEventListener('pointerdown', function (ev) {
-      var bubble = ev.target.closest ? ev.target.closest('[data-wa-bubble]') : null;
+      if (!ev.target.closest) return;
+      // Number ko dair tak dabayein to copy (tap par bhi copy hota hai).
+      if (ev.target.closest('#inbox-client-number')) {
+        waPressFired = false;
+        waPressX = ev.clientX; waPressY = ev.clientY;
+        cancelWaPress();
+        waPressTimer = setTimeout(function () {
+          waPressTimer = null;
+          waPressFired = true;
+          if (navigator.vibrate) navigator.vibrate(30);
+          copyClientNumber();
+        }, 450);
+        return;
+      }
+      var bubble = ev.target.closest('[data-wa-bubble]');
       if (!bubble || ev.target.closest('[data-wa-msg-menu]')) return;
       waPressFired = false;
       waPressX = ev.clientX; waPressY = ev.clientY;
@@ -2494,8 +2644,10 @@
       waPressTimer = setTimeout(function () {
         waPressTimer = null;
         waPressFired = true;
+        bubble.classList.add('wa-bubble-pressed');
+        if (navigator.vibrate) navigator.vibrate(30);
         openWaMsgMenu(parseInt(bubble.dataset.waBubble, 10), bubble);
-      }, 550);
+      }, 450);
     });
     document.addEventListener('pointerup', cancelWaPress);
     document.addEventListener('pointercancel', cancelWaPress);
@@ -2508,7 +2660,13 @@
       if (waPressFired) { waPressFired = false; ev.preventDefault(); ev.stopPropagation(); }
     }, true);
     document.addEventListener('contextmenu', function (ev) {
-      var bubble = ev.target.closest ? ev.target.closest('[data-wa-bubble]') : null;
+      if (!ev.target.closest) return;
+      if (ev.target.closest('#inbox-client-number')) {
+        ev.preventDefault();
+        copyClientNumber();
+        return;
+      }
+      var bubble = ev.target.closest('[data-wa-bubble]');
       if (!bubble) return;
       ev.preventDefault();
       openWaMsgMenu(parseInt(bubble.dataset.waBubble, 10), bubble);
@@ -2549,13 +2707,27 @@
   // Mobile Android: APK download (website par host). Desktop Chrome/Edge:
   // PWA install prompt. App ke andar / pehle se installed ho to button chhupa.
   var deferredInstall = null;
+  function isAndroid() { return /Android/i.test(navigator.userAgent); }
   window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); deferredInstall = e;
+    e.preventDefault();
+    // Android par browser wala PWA install NAHI — seedha asli app
+    // (APK) download hogi (Ali, 25 Dec 2026: "website se download
+    // par browser wala download ho raha hai, app hi download ho").
+    // PWA prompt sirf desktop ke liye rakha hai.
+    if (!isAndroid()) deferredInstall = e;
   });
   // Latest app version — nayi APK aaye to yahan badlein. App ke andar
   // version nazar aata hai; purani app ho to "App update karein"
   // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
-  var LATEST_APP_VERSION = '1.8';
+  var LATEST_APP_VERSION = '2.1';
+  function compareAppVersion(a, b) {
+    var pa = String(a || '0').split('.'), pb = String(b || '0').split('.');
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+      var d = (parseInt(pa[i], 10) || 0) - (parseInt(pb[i], 10) || 0);
+      if (d) return d;
+    }
+    return 0;
+  }
   function appVersion() {
     try {
       if (window.MrInsuranceApp && window.MrInsuranceApp.getVersion) {
@@ -2572,7 +2744,7 @@
   function updateInstallButtons() {
     var inApp = !!window.MrInsuranceApp;
     var ver = appVersion();
-    var outdated = inApp && (!ver || parseFloat(ver) < parseFloat(LATEST_APP_VERSION));
+    var outdated = inApp && (!ver || compareAppVersion(ver, LATEST_APP_VERSION) < 0);
     ['install-btn', 'install-btn-login'].forEach(function (id) {
       var b = $(id); if (!b) return;
       if (outdated) {
@@ -2580,7 +2752,7 @@
         b.textContent = 'App update karein (nayi v' + LATEST_APP_VERSION + ')';
       } else {
         b.hidden = appAlreadyInstalled();
-        b.textContent = 'App install karein';
+        b.textContent = isAndroid() ? 'Mobile app download karein' : 'App install karein';
       }
     });
     ['app-version', 'app-version-login'].forEach(function (id) {
@@ -2591,7 +2763,7 @@
           ? 'App purani hai' + (ver ? ' (v' + ver + ')' : '') + ' — update karein, awaz theek ho jayegi'
           : 'App v' + ver + ' — latest hai ✓';
       } else if (/Android/i.test(navigator.userAgent)) {
-        el.textContent = 'Ye browser hai — awaz ke liye Mr Insurance app kholein (nayi v' + LATEST_APP_VERSION + ')';
+        el.textContent = 'Ye browser hai — oopar wala button dabakar Mr Insurance app download karein (nayi v' + LATEST_APP_VERSION + ')';
       } else {
         el.textContent = 'Mobile app nayi v' + LATEST_APP_VERSION + ' hai';
       }
@@ -2599,21 +2771,24 @@
   }
   async function installApp() {
     // App ke andar purani version: nayi APK download karwao.
-    if (window.MrInsuranceApp && (!appVersion() || parseFloat(appVersion()) < parseFloat(LATEST_APP_VERSION))) {
+    if (window.MrInsuranceApp && (!appVersion() || compareAppVersion(appVersion(), LATEST_APP_VERSION) < 0)) {
       if (window.MrInsuranceApp.openUpdate) { window.MrInsuranceApp.openUpdate(); }
       else { window.location.href = 'Mr-Insurance-Dashboard.apk'; }
       toast('Nayi app download ho rahi hai — download ke baad file par tap karke Install/Update karein.');
+      return;
+    }
+    // Android: hamesha seedha asli app (APK) download — browser wala
+    // PWA install kabhi nahi (Ali, 25 Dec 2026). Har SR ke liye asani:
+    // dashboard kholo, button dabao, app download.
+    if (isAndroid()) {
+      window.location.href = 'Mr-Insurance-Dashboard.apk';
+      toast('App download ho rahi hai — download ke baad file par tap karke Install karein. "Install unknown apps" aaye to Allow kar dein.');
       return;
     }
     if (deferredInstall) {
       deferredInstall.prompt();
       try { await deferredInstall.userChoice; } catch (e) {}
       deferredInstall = null; updateInstallButtons(); return;
-    }
-    if (/Android/i.test(navigator.userAgent)) {
-      window.location.href = 'Mr-Insurance-Dashboard.apk';
-      toast('App download ho rahi hai — download ke baad file par tap karke Install karein. "Install unknown apps" aaye to Allow kar dein.');
-      return;
     }
     toast('Desktop par install: Chrome/Edge ke address bar mein install wala icon dabayein, ya menu (⋮) > "Mr Insurance install karein" chunein. Phir app desktop se seedha khulegi.');
   }
