@@ -3055,7 +3055,7 @@
   // Latest app version — nayi APK aaye to yahan badlein. App ke andar
   // version nazar aata hai; purani app ho to "App update karein"
   // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
-  var LATEST_APP_VERSION = '2.4';
+  var LATEST_APP_VERSION = '2.5';
   function compareAppVersion(a, b) {
     var pa = String(a || '0').split('.'), pb = String(b || '0').split('.');
     for (var i = 0; i < Math.max(pa.length, pb.length); i++) {

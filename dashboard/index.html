@@ -660,7 +660,19 @@ html{scrollbar-gutter:stable}
   .wa-voice-play svg{width:14px;height:14px}
   .wa-voice-bars{height:13px}
 }
-</style></head>
+</style><script>
+/* Taaza-code check (v31i): purani cache wali file chal rahi ho to
+   khud taaza page le aao. app-version.json hamesha network se. */
+(function(){try{
+  var MINE='31i';
+  if(sessionStorage.getItem('mi-fresh')===MINE)return;
+  fetch('app-version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+    if(j&&j.frontend&&j.frontend!==MINE){sessionStorage.setItem('mi-fresh',MINE);
+      location.replace(location.pathname+'?fresh='+Date.now());}
+  }).catch(function(){});
+}catch(e){}})();
+</script>
+</head>
 <body>
 
 <!-- ============ LOGIN GATE ============ -->
@@ -795,6 +807,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=31h"></script>
+<script src="app.js?v=31i"></script>
 </body>
 </html>

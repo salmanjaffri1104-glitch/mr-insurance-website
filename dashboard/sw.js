@@ -3,7 +3,7 @@
 // notification dikhana. Koi data cache nahi hota.
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (event) {
-  // v31h: purani cache saaf, mobile par naya code pakka aaye
+  // v31i: purani cache saaf, mobile par naya code pakka aaye
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) { return caches.delete(k); }));
