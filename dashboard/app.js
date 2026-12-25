@@ -129,6 +129,28 @@
     });
   }
 
+
+  // Chat mein link clickable khule, mobile number par click ho to
+  // WhatsApp khul jaye (Ali, 25 Dec 2026). Pehle esc, phir link —
+  // koi ghalat code chat se nahi chal sakta.
+  function waLinkify(text) {
+    var s = esc(text);
+    var re = /(https?:\/\/[^\s<]+|www\.[^\s<]+)|(\+?92[\s-]?3\d{2}[\s-]?\d{7}|03\d{2}[\s-]?\d{7})/g;
+    s = s.replace(re, function (m, url, phone) {
+      if (url) {
+        var trail = '';
+        var tm = url.match(/[.,;:!?)\]]+$/);
+        if (tm) { trail = tm[0]; url = url.slice(0, -trail.length); }
+        var href = /^www\./i.test(url) ? 'https://' + url : url;
+        return '<a class="wa-link" href="' + href + '" target="_blank" rel="noopener">' + url + '</a>' + trail;
+      }
+      var digits = phone.replace(/\D/g, '');
+      if (digits.indexOf('03') === 0) digits = '92' + digits.slice(1);
+      return '<a class="wa-link wa-phone" href="https://wa.me/' + digits + '" target="_blank" rel="noopener" title="WhatsApp par kholein">' + phone + '</a>';
+    });
+    return s.replace(/\n/g, '<br>');
+  }
+
   var toastTimer = null;
   function toast(msg) {
     var t = $('toast');
@@ -1316,7 +1338,7 @@
       return html;
     }
     if (m.type === 'contacts') {
-      html += '<div class="wa-text">' + esc(body).replace(/\n/g, '<br>') + '</div>';
+      html += '<div class="wa-text">' + waLinkify(body) + '</div>';
       return html;
     }
 
@@ -1377,10 +1399,10 @@
       }
       var caption = body.replace(/\[(image|video|audio|document|sticker)\]/g, '').trim();
       if (caption && !(m.type === 'document' && caption === (m.mediaName || ''))) {
-        html += '<div class="wa-text">' + esc(caption).replace(/\n/g, '<br>') + '</div>';
+        html += '<div class="wa-text">' + waLinkify(caption) + '</div>';
       }
     } else {
-      html += '<div class="wa-text">' + esc(body).replace(/\n/g, '<br>') + '</div>';
+      html += '<div class="wa-text">' + waLinkify(body) + '</div>';
     }
     return html;
   }
@@ -1913,7 +1935,10 @@
 
   function pickRecordMime() {
     if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
-    var prefs = ['audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+    // mp4 SAB SE AAKHIR: PC Chrome ka mp4 WhatsApp pehchanta nahi
+    // (code 131053 octet-stream, 25 Dec 2026). webm pehle taake
+    // ogg/opus mein badal kar bheja jaye jo WhatsApp leta hai.
+    var prefs = ['audio/ogg;codecs=opus', 'audio/ogg', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
     for (var i = 0; i < prefs.length; i++) {
       try { if (MediaRecorder.isTypeSupported(prefs[i])) return prefs[i]; } catch (e) {}
     }
@@ -2387,7 +2412,11 @@
     if (!blob || blob.size < 1000) { toast('Voice bohat choti hai. Thoda lamba bol kar bhejein.'); return; }
     // PC Chrome webm deta hai jo WhatsApp nahi leta (laal ! aa jata
     // tha) — ogg/opus mein badal kar bhejein (25 Dec 2026 fix).
-    if (/webm/.test(type || '')) {
+    // Naam par bharosa nahi, asal bytes dekhein: EBML nishan = webm
+    // chahe type mp4 likha ho (131053 ki asal wajah yehi thi).
+    var head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    var isWebm = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+    if (isWebm || /webm/.test(type || '')) {
       var ogg = await webmToOggOpus(blob);
       if (!ogg) { toast('Voice nahi bheja ja saka. Page refresh karke dobara record karein.'); return; }
       blob = ogg; type = 'audio/ogg';
