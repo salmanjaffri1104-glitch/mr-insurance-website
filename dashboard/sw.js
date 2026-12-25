@@ -1,13 +1,21 @@
-// Mr Insurance Dashboard — service worker (23 Dec 2026)
-// Kaam sirf itna: dashboard band ho tab bhi naye client message ki
-// notification dikhana. Koi data cache nahi hota.
+// Mr Insurance Dashboard — service worker (v31j, 25 Dec 2026)
+// Kaam: (1) dashboard band ho tab bhi naye client message ki
+// notification, (2) page hamesha taaza network se, magar network
+// fail ho to cache se khul jaye — ERR_FAILED wala khali page kabhi
+// na aaye (Ali Chrome screenshot, 25 Dec 2026).
+var SHELL_CACHE = 'mi-dashboard-shell-v31j';
+
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (event) {
-  // v31i: purani cache saaf, mobile par naya code pakka aaye
+  // Purani cache saaf, magar apni shell cache rehne do taake
+  // network fail par page cache se khul sake. Page nahi torta.
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.map(function (k) {
+        return k === SHELL_CACHE ? null : caches.delete(k);
+      }));
     }).then(function () { return self.clients.claim(); })
+      .catch(function () {})
   );
 });
 self.addEventListener('push', function (event) {
@@ -37,23 +45,65 @@ self.addEventListener('notificationclick', function (event) {
     })
   );
 });
-// PWA install (desktop/mobile) ke liye fetch handler — data cache nahi,
-// sab network se seedha. Dashboard ki apni files (page, app.js, sw.js)
-// hamesha no-store: purani cache wali file kabhi na chale, warna fix
-// upload ke baad bhi mobile par purana code chalta rehta hai
-// (Ali, 25 Dec 2026 — scroll fix nazar nahi aaya tha).
+
+var OFFLINE_HTML = '<!doctype html><html lang="ur"><head><meta charset="utf-8">' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<title>Mr Insurance Dashboard</title></head>' +
+  '<body style="font-family:sans-serif;text-align:center;padding:48px 20px;background:#0b3d2e;color:#fff">' +
+  '<h2>Internet nahi mil raha</h2>' +
+  '<p>Dashboard khulne ke liye internet chahiye. Internet check karke dobara koshish karein.</p>' +
+  '<button onclick="location.reload()" style="font-size:17px;padding:12px 28px;border:0;border-radius:24px;background:#c9a227;color:#0b3d2e;font-weight:bold">Dobara koshish karein</button>' +
+  '</body></html>';
+
+// Sirf dashboard ki apni GET files sambhalo. API, doosri website aur
+// POST waghera ko bilkul na chhero (purana SW sab rokta tha).
 self.addEventListener('fetch', function (event) {
-  var url = event.request.url;
-  var fresh = event.request.mode === 'navigate' ||
-    /\/dashboard\/(index\.html|app\.js|sw\.js|app-version\.json)(\?|$)/.test(url) ||
-    /\/dashboard\/?(\?|$)/.test(url);
-  if (fresh) {
-    event.respondWith(
-      fetch(event.request, { cache: 'no-store' }).catch(function () {
-        return fetch(event.request);
+  var req = event.request;
+  if (req.method !== 'GET') return;
+  var url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('/dashboard/') !== 0 && url.pathname !== '/dashboard') return;
+  // app-version.json aur sw.js hamesha network se, cache fallback nahi
+  // (version check purana na ho). Network fail par browser khud sambhale.
+  if (/\/(app-version\.json|sw\.js)$/.test(url.pathname)) return;
+
+  var isPage = req.mode === 'navigate' ||
+    /\/dashboard\/?$/.test(url.pathname) ||
+    /\/dashboard\/index\.html$/.test(url.pathname);
+
+  event.respondWith(
+    // Navigate request ko init ke saath fetch karna Chrome mein
+    // error deta hai, is liye hamesha URL se taaza fetch karo.
+    fetch(url.href, { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(SHELL_CACHE).then(function (c) {
+            return c.put(isPage ? '/dashboard/' : url.pathname, copy);
+          }).catch(function () {});
+        }
+        return res;
       })
-    );
-  } else {
-    event.respondWith(fetch(event.request));
-  }
+      .catch(function () {
+        // Network fail: cache se kholo, page na tore.
+        return caches.open(SHELL_CACHE).then(function (c) {
+          return c.match(isPage ? '/dashboard/' : url.pathname, { ignoreSearch: true });
+        }).then(function (hit) {
+          if (hit) return hit;
+          if (isPage) {
+            return new Response(OFFLINE_HTML, {
+              status: 200,
+              headers: { 'Content-Type': 'text/html; charset=utf-8' }
+            });
+          }
+          return new Response('', { status: 503, statusText: 'Offline' });
+        }).catch(function () {
+          return new Response(OFFLINE_HTML, {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' }
+          });
+        });
+      })
+  );
 });
