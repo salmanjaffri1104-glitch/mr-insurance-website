@@ -1761,8 +1761,22 @@
     syncComposerButtons();
   }
 
+  // Native voice (app v2.3): app mein getUserMedia bilkul nahi,
+  // asal Android recorder file base64 mein yahan deta hai, phir
+  // wohi upload flow chalta hai. Browser par purana tareeqa.
+  window.__miNativeVoice = function (b64, mime) {
+    try {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      sendWaVoice(new Blob([bytes], { type: mime || 'audio/mp4' }), mime || 'audio/mp4');
+    } catch (e) { toast('Voice nahi bheja ja saka. Dobara koshish karein.'); }
+  };
+
   async function startWaRecording() {
     if (waRecorder) return;
+    if (window.MrInsuranceApp && window.MrInsuranceApp.startVoiceRecord) {
+      try { window.MrInsuranceApp.startVoiceRecord(); return; } catch (e) {}
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       toast('Is browser mein voice record nahi ho sakta. Chrome istemal karein.');
       return;
@@ -2736,7 +2750,7 @@
   // Latest app version — nayi APK aaye to yahan badlein. App ke andar
   // version nazar aata hai; purani app ho to "App update karein"
   // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
-  var LATEST_APP_VERSION = '2.2';
+  var LATEST_APP_VERSION = '2.3';
   function compareAppVersion(a, b) {
     var pa = String(a || '0').split('.'), pb = String(b || '0').split('.');
     for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
