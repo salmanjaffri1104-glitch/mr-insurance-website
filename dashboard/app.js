@@ -2350,7 +2350,10 @@
         html += '<div class="sr-phone-row"><label><input type="checkbox" data-lead-auto="' + sr.id + '"' + (sr.autoEnabled ? ' checked' : '') + '> Auto lead — interested leads is SR ko bhi milenge</label></div>' +
           '<div class="sr-phone-row"><input type="tel" placeholder="WhatsApp number (lead alert) — 03xx-xxxxxxx" value="' + esc(sr.waNumber || '') + '" data-sr-wa="' + sr.id + '">' +
           '<button class="btn btn-small" data-sr-save-wa="' + sr.id + '">Alert Number Save Karein</button></div>' +
-          '<p class="hint">Lead milte hi is SR ko WhatsApp alert jayega (template, lagbhag Rs 4). Number khali ho to alert nahi jayega — lead phir bhi milega.</p>';
+          '<p class="hint">Lead milte hi is SR ko WhatsApp alert jayega (template, lagbhag Rs 4). Number khali ho to alert nahi jayega — lead phir bhi milega.</p>' +
+          '<div class="sr-phone-row"><input type="password" placeholder="SR ka login code (dobara set karein)" autocomplete="new-password" data-sr-code="' + sr.id + '">' +
+          '<button class="btn btn-small" data-sr-set-code="' + sr.id + '">Login Code Set Karein</button></div>' +
+          '<p class="hint">Code yahin likh kar set kar dein — SR isi code se login karega. Purana code bhi dobara laga sakte hain.</p>';
       }
       html += note + '</article>';
       return html;
@@ -2932,6 +2935,19 @@
           await api('/api/srs/' + srId2, { method: 'PUT', body: { waNumber: waNum } });
           toast(waNum ? 'Alert number save ho gaya.' : 'Alert number hata diya — is SR ko alert nahi jayega.');
           await loadAll();
+        } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+        return;
+      }
+      var setCode = ev.target.closest('[data-sr-set-code]');
+      if (setCode) {
+        var srId3 = parseInt(setCode.dataset.srSetCode, 10);
+        var codeInput = document.querySelector('[data-sr-code="' + srId3 + '"]');
+        var newCode = codeInput ? codeInput.value.trim() : '';
+        if (newCode.length < 4) { toast('Code kam az kam 4 haroof/number ka likhein.'); return; }
+        try {
+          var setRes = await api('/api/sr-code-set', { method: 'POST', body: { srId: srId3, code: newCode } });
+          if (codeInput) codeInput.value = '';
+          toast((setRes.srName || 'SR') + ' ka login code set ho gaya — ab isi code se login hoga.');
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
