@@ -1326,6 +1326,9 @@
   }
 
   function renderInbox() {
+    // Chat khuli ho to mobile par poori screen (WhatsApp jaisa):
+    // oopar wala dashboard header/tabs chhup jate hain.
+    document.body.classList.toggle('wa-chat-open', !!state.openThread);
     var el = $('list-inbox');
     if (!state.conversations.length && !state.openThread) {
       el.innerHTML = '<p class="empty">Abhi koi message nahi aya.</p>';
@@ -1404,18 +1407,21 @@
     var html = '<div class="wa-chat">';
     // Header: wapas, naam/number, select toggle
     html += '<div class="wa-chat-head">' +
+      '<div class="wa-chat-head-main">' +
       '<button class="wa-back" id="inbox-back" type="button" aria-label="Wapas">' + WA_ICON.back + '</button>' +
       waAvatar(name, state.openThread) +
       '<div class="wa-chat-title"><b>' + esc(name) + '</b>' +
-      '<span class="wa-chat-number-row"><span class="wa-client-number" id="inbox-client-number" ' +
-      'role="button" tabindex="0" title="Number dabayein to copy ho jayega">' + esc(state.openThread) + '</span>' +
-      '<button class="wa-copy-number" id="inbox-copy-number" type="button">Number copy karein</button></span></div>' +
+      '<span class="wa-client-number" id="inbox-client-number" ' +
+      'role="button" tabindex="0" title="Number dabayein to copy ho jayega">' + esc(state.openThread) + '</span></div>' +
       (meta.blocked ? '<span class="wa-blocked-tag">Blocked</span>' : '') +
+      '</div>' +
+      '<div class="wa-chat-head-actions">' +
+      '<button class="wa-copy-number" id="inbox-copy-number" type="button">Number copy karein</button>' +
       '<button class="btn btn-small wa-head-btn" id="inbox-block-toggle" type="button">' +
       (meta.blocked ? 'Unblock' : 'Block') + '</button>' +
       '<button class="btn btn-small wa-head-btn wa-head-danger" id="inbox-chat-delete" type="button">Chat delete</button>' +
       '<button class="btn btn-small wa-head-btn" id="inbox-select-toggle" type="button">' +
-      (selectMode ? 'Cancel' : 'Select') + '</button></div>' +
+      (selectMode ? 'Cancel' : 'Select') + '</button></div></div>' +
       (meta.blocked
         ? '<div class="wa-blocked-banner">Ye client blocked hai — is ke message par auto-reply nahi jayega, ' +
           'aur aap bhi message nahi bhej sakte. Bhejna ho to pehle Unblock karein.</div>'
@@ -1761,13 +1767,24 @@
       toast('Is browser mein voice record nahi ho sakta. Chrome istemal karein.');
       return;
     }
+    // App mein pehle native mic permission pakki karo. Notification
+    // ON honay se mic Allow nahi hota — dono alag ijazatein hain.
+    if (window.MrInsuranceApp && window.MrInsuranceApp.micPermission) {
+      var mp = '';
+      try { mp = window.MrInsuranceApp.micPermission(); } catch (e) {}
+      if (mp !== 'granted') {
+        try { window.MrInsuranceApp.requestMic(); } catch (e) {}
+        toast('Mic ki ijazat chahiye (notification se alag hai). Allow dabayein, phir mic dobara dabayein.');
+        return;
+      }
+    }
     var stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
       if (e && e.name === 'NotFoundError') toast('Is device mein mic nahi mila.');
       else if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
-        toast(window.MrInsuranceApp ? 'Mic ki permission band hai. Allow dabayein, phir mic dobara dabayein. Agar Allow na aaye: App info > Permissions > Microphone > Allow karein.' : 'Mic ki permission band hai. Browser ki site settings mein mic Allow karein, phir dobara dabayein.');
+        toast(window.MrInsuranceApp ? 'Mic ki ijazat band hai (notification se alag hai). App info > Permissions > Microphone > Allow karein, phir mic dobara dabayein.' : 'Mic ki permission band hai. Browser ki site settings mein mic Allow karein, phir dobara dabayein.');
       } else toast('Mic nahi khula. Dobara koshish karein.');
       return;
     }
@@ -2719,7 +2736,7 @@
   // Latest app version — nayi APK aaye to yahan badlein. App ke andar
   // version nazar aata hai; purani app ho to "App update karein"
   // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
-  var LATEST_APP_VERSION = '2.1';
+  var LATEST_APP_VERSION = '2.2';
   function compareAppVersion(a, b) {
     var pa = String(a || '0').split('.'), pb = String(b || '0').split('.');
     for (var i = 0; i < Math.max(pa.length, pb.length); i++) {

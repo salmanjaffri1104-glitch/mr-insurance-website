@@ -223,6 +223,29 @@ main{max-width:1180px;padding:14px}
   .wa-list{max-height:calc(100dvh - 250px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   .wa-bubble{max-width:88%}
 }
+
+/* Chat header fix v30v: naam/number aik line, button neeche saaf
+   tartib mein — overlap bilkul nahi (Ali screenshot 25 Dec). */
+.wa-chat-head{flex-direction:column;align-items:stretch;gap:8px}
+.wa-chat-head-main{display:flex;align-items:center;gap:10px;min-width:0}
+.wa-chat-title{flex:1;min-width:0}
+.wa-chat-title b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-client-number{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.wa-chat-head-actions{display:flex;flex-wrap:wrap;gap:8px}
+.wa-chat-head-actions .btn,.wa-chat-head-actions .wa-copy-number{flex:1 1 auto;min-height:36px;padding:7px 10px;font-size:13px;white-space:nowrap;text-align:center}
+
+/* Full-screen chat v30v (Ali): message poori screen, button oopar,
+   likhne ka khana neeche bara. */
+@media (max-width:640px){
+  body.wa-chat-open .app-header,body.wa-chat-open .tabs{display:none}
+  body.wa-chat-open main{padding:0;max-width:none}
+  body.wa-chat-open .wa-chat{height:100dvh;min-height:0;border-radius:0;box-shadow:none}
+  body.wa-chat-open .wa-messages{flex:1;height:auto;min-height:0;padding:14px 10px}
+  body.wa-chat-open .wa-composer{padding:10px 10px 12px}
+  body.wa-chat-open .wa-composer textarea{min-height:52px;font-size:16px;padding:14px 18px}
+  body.wa-chat-open .wa-composer-hint{display:none}
+  .wa-chat-head-actions .btn,.wa-chat-head-actions .wa-copy-number{font-size:12.5px;padding:6px 8px}
+}
 </style></head>
 <body>
 
@@ -359,6 +382,6 @@ main{max-width:1180px;padding:14px}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=30u"></script>
+<script src="app.js?v=30v"></script>
 </body>
 </html>
