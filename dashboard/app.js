@@ -434,7 +434,13 @@
       try {
         var res = await fetchRetry(bases[i] + path, opts, tries);
         var ct = (res.headers.get('content-type') || '');
-        if ((res.status === 404 || res.status === 405) && ct.indexOf('text/html') !== -1 && i < bases.length - 1) continue;
+        // 405 hamesha band route hai (26 Dec 2026 voice fail): GitHub
+        // Pages 405 bina content-type ke deta hai, is liye purani
+        // text/html wali shart par voice wahin ruk jata tha. Worker
+        // api POST par 405 kabhi nahi deta, to doosra route try
+        // karne se message dobara nahi jata — pehla route worker
+        // tak gaya hi nahi tha.
+        if ((res.status === 405 || (res.status === 404 && ct.indexOf('text/html') !== -1)) && i < bases.length - 1) continue;
         if (API_BASE !== bases[i]) {
           API_BASE = bases[i];
           try { localStorage.setItem('mi-api-base', API_BASE); } catch (e) {}
@@ -2032,7 +2038,9 @@
     var headers = {};
     var token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
-    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, false);
+    // Voice/file send dono route par (26 Dec 2026): pehla route
+    // 405 de to doosra lazmi try ho, warna voice ruk jata hai.
+    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, true);
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
