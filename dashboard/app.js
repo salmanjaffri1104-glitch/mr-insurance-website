@@ -800,11 +800,94 @@
   // Chat ki history page-page aati hai (aakhri 50 pehle, purane
   // "Purane message" button se) — kul koi limit nahi, purani chat
   // kabhi ghayab nahi hogi (Ali, 24 Dec 2026).
+
+  // Optimistic UI / Instant Send (Ali, 26 Dec 2026): Send dabate hi
+  // apna message screen par aa jaye, server ka kaam peeche chale.
+  // Sirf yehi tabdeeli hai — D1, zaban, voice, Queue aur design
+  // bilkul waisay hi hain. Server wali asal copy aate hi ye aarzi
+  // bubble us se badal jata hai, duplicate nahi banta.
+  var waOptimisticSeq = 0;
+  function isOptimisticWa(m) { return !!(m && m.optimistic); }
+  function optimisticMatches(temp, real) {
+    if (!isOptimisticWa(temp) || !real || real.direction !== 'out') return false;
+    if (String(temp.type || 'text') !== String(real.type || 'text')) return false;
+    if (String(temp.body || '').trim() !== String(real.body || '').trim()) return false;
+    if (temp.type !== 'audio' && temp.mediaName && real.mediaName &&
+        String(temp.mediaName) !== String(real.mediaName)) return false;
+    var tt = Date.parse(temp.createdAt || ''), rt = Date.parse(real.createdAt || '');
+    if (tt && rt && (rt < tt - 2 * 60 * 1000 || rt > tt + 10 * 60 * 1000)) return false;
+    return true;
+  }
+  function releaseOptimisticMedia(temp) {
+    if (!temp || !temp.localMediaUrl) return;
+    if (typeof waMediaUrls !== 'undefined' && waMediaUrls[temp.id] === temp.localMediaUrl) {
+      delete waMediaUrls[temp.id];
+    }
+    try { URL.revokeObjectURL(temp.localMediaUrl); } catch (e) {}
+    temp.localMediaUrl = '';
+  }
+  function removeOptimisticWa(temp) {
+    if (!temp) return;
+    state.threadMessages = state.threadMessages.filter(function (m) { return m.id !== temp.id; });
+    var cached = temp.waId && state.threadCache[temp.waId];
+    if (cached && cached.messages) {
+      cached.messages = cached.messages.filter(function (m) { return m.id !== temp.id; });
+    }
+    releaseOptimisticMedia(temp);
+  }
+  function addOptimisticWa(to, fields) {
+    waOptimisticSeq = (waOptimisticSeq + 1) % 1000;
+    var temp = Object.assign({
+      id: Date.now() * 1000 + waOptimisticSeq,
+      waId: to, name: '', body: '', type: 'text', direction: 'out',
+      createdAt: new Date().toISOString(), status: 'sending', optimistic: true,
+    }, fields || {});
+    if (fields && fields.localBlob) {
+      try {
+        temp.localMediaUrl = URL.createObjectURL(fields.localBlob);
+        temp.mediaId = temp.id;
+        if (typeof waMediaUrls !== 'undefined') waMediaUrls[temp.id] = temp.localMediaUrl;
+      } catch (e) {}
+      delete temp.localBlob;
+    }
+    if (state.openThread === to) {
+      state.threadMessages = waSortAsc(state.threadMessages.concat([temp]));
+      state.threadCache[to] = { messages: state.threadMessages,
+        hasMore: state.threadHasMore, meta: state.threadMeta };
+      state.waStickBottom = true;
+      state.inboxScrollBottom = true;
+      renderInbox();
+    } else if (state.threadCache[to] && state.threadCache[to].messages) {
+      state.threadCache[to].messages = waSortAsc(state.threadCache[to].messages.concat([temp]));
+    }
+    return temp;
+  }
+  function markOptimisticSent(temp) {
+    if (!temp) return;
+    temp.status = 'sent';
+    if (state.openThread === temp.waId && !userBusyInInbox()) renderInbox();
+  }
+  function markOptimisticFailed(temp, err) {
+    if (!temp) return;
+    temp.status = 'failed';
+    temp.statusError = err && err.message && err.message !== 'unauthorized' ? err.message : '';
+    if (state.openThread === temp.waId) renderInbox();
+  }
+
   function mergeThreadMessages(incoming) {
     var byId = {};
     state.threadMessages.forEach(function (m) { byId[m.id] = m; });
     var changed = false;
     (incoming || []).forEach(function (m) {
+      if (!byId[m.id]) {
+        // Server wali asal copy aa gayi: usi message ka aarzi bubble
+        // hata dein taake aik hi message do dafa nazar na aaye.
+        var temp = null;
+        state.threadMessages.forEach(function (old) {
+          if (!temp && optimisticMatches(old, m)) temp = old;
+        });
+        if (temp) { removeOptimisticWa(temp); delete byId[temp.id]; changed = true; }
+      }
       if (!byId[m.id] || byId[m.id].status !== m.status || byId[m.id].body !== m.body) changed = true;
       byId[m.id] = m;
     });
@@ -819,7 +902,18 @@
   async function loadThread(waId) {
     var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=30');
     if (state.openThread !== waId) return;
-    state.threadMessages = waSortAsc(d.messages || []);
+    var serverMessages = d.messages || [];
+    var pending = state.threadMessages.filter(isOptimisticWa);
+    if (!pending.length && state.threadCache[waId]) {
+      pending = (state.threadCache[waId].messages || []).filter(isOptimisticWa);
+    }
+    pending = pending.filter(function (temp) {
+      var matched = false;
+      serverMessages.forEach(function (m) { if (!matched && optimisticMatches(temp, m)) matched = true; });
+      if (matched) releaseOptimisticMedia(temp);
+      return !matched;
+    });
+    state.threadMessages = waSortAsc(serverMessages.concat(pending));
     state.threadHasMore = !!d.hasMore;
     if (d.meta) state.threadMeta = d.meta;
     state.threadCache[waId] = { messages: state.threadMessages,
@@ -835,11 +929,12 @@
     var conv = null;
     state.conversations.forEach(function (c) { if (c.waId === waId) conv = c; });
     if (conv) state.threadMeta = conv;
-    if (!state.threadMessages.length) {
+    var realMessages = state.threadMessages.filter(function (m) { return !isOptimisticWa(m); });
+    if (!realMessages.length) {
       await loadThread(waId);
       return true;
     }
-    var newest = state.threadMessages[state.threadMessages.length - 1].id;
+    var newest = realMessages[realMessages.length - 1].id;
     // D1 fix v31v: sirf newest ke BAAD ke naye message (afterId).
     // Tick status ke liye worker statusUpdates mein aakhri bheje hue
     // message ki halat bhejta hai — poori chat dobara nahi aati.
@@ -855,8 +950,9 @@
     if (state.openThread !== waId) return false;
     if (d.meta) state.threadMeta = d.meta;
     var changed = mergeThreadMessages(d.messages || []);
-    var hasNewer = state.threadMessages.length &&
-      Number(state.threadMessages[state.threadMessages.length - 1].id) > Number(newest);
+    var realAfter = state.threadMessages.filter(function (m) { return !isOptimisticWa(m); });
+    var hasNewer = realAfter.length &&
+      Number(realAfter[realAfter.length - 1].id) > Number(newest);
     // Naya message aaye to neeche le jayein, magar user purane parhne
     // oopar gaya ho to zabardasti na kheenchein (Ali, 25 Dec 2026).
     if (hasNewer && state.waStickBottom !== false) state.inboxScrollBottom = true;
@@ -871,7 +967,9 @@
     var oldHeight = box ? box.scrollHeight : 0;
     var oldTop = box ? box.scrollTop : 0;
     try {
-      var oldest = state.threadMessages[0].id;
+      var realOld = state.threadMessages.filter(function (m) { return !isOptimisticWa(m); });
+      if (!realOld.length) { state.threadLoadingOlder = false; return; }
+      var oldest = realOld[0].id;
       var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) +
         '&beforeId=' + encodeURIComponent(oldest) + '&limit=30');
       if (state.openThread !== waId) return;
@@ -1010,6 +1108,8 @@
   // message parh liya ho (status 'read'). Delivered/sent par grey,
   // fail par laal nishan. Purane message (status nahi) grey.
   function waTicks(m) {
+    if (isOptimisticWa(m) && m.status === 'sending') return '<span class="wa-ticks">◷</span>';
+    if (m.status === 'queued') return '<span class="wa-ticks">◷</span>';
     if (m.status === 'read') return '<span class="wa-ticks wa-ticks-read">✓✓</span>';
     if (m.status === 'failed') return '<span class="wa-ticks wa-ticks-failed">!</span>';
     if (m.status === 'sent') return '<span class="wa-ticks">✓</span>';
@@ -1513,7 +1613,7 @@
     var menu = $('wa-msg-menu');
     if (!menu) return;
     var m = findThreadMsg(id);
-    if (!m) return;
+    if (!m || isOptimisticWa(m)) return;
     state.inboxMsgMenuId = id;
     menu.innerHTML = waMsgMenuItems(m).map(function (it) {
       return '<button class="wa-msg-menu-item' + (it.danger ? ' wa-msg-menu-danger' : '') +
@@ -1687,13 +1787,13 @@
       }
       var out = m.direction === 'out';
       html += '<div class="wa-row ' + (out ? 'out' : 'in') + '">' +
-        (selectMode ? '<input type="checkbox" class="inbox-check wa-check" value="' + m.id + '">' : '') +
+        (selectMode && !isOptimisticWa(m) ? '<input type="checkbox" class="inbox-check wa-check" value="' + m.id + '">' : '') +
         '<div class="wa-bubble ' + (out ? 'out' : 'in') + (m.type === 'audio' ? ' wa-bubble-voice' : '') + '" data-wa-bubble="' + m.id + '">' +
         // WhatsApp jaisa chota teer (chevron): dabane se Delete ka menu
         // khulta hai. Mobile par bubble ko dair tak dabane (long-press)
         // se bhi wohi menu khulta hai. Select mode mein ye nahi dikhta,
         // wahan checkbox + Delete pehle se hai.
-        (selectMode ? '' : '<button class="wa-msg-menu-btn" data-wa-msg-menu="' + m.id +
+        (selectMode || isOptimisticWa(m) ? '' : '<button class="wa-msg-menu-btn" data-wa-msg-menu="' + m.id +
           '" type="button" aria-label="Message options" title="Message options">' + WA_ICON.chevron + '</button>') +
         waBubbleBody(m, out
           ? { name: 'Mr Insurance', logo: true }
@@ -1705,7 +1805,7 @@
             (m.statusError ? ' — ' + esc(m.statusError) : '') + '</span>'
           : '') +
         '</div>' +
-        (selectMode ? '<button class="btn btn-small wa-del-one" data-inbox-delete="' + m.id + '" type="button">Delete</button>' : '') +
+        (selectMode && !isOptimisticWa(m) ? '<button class="btn btn-small wa-del-one" data-inbox-delete="' + m.id + '" type="button">Delete</button>' : '') +
         '</div>';
     });
     html += '</div>';
@@ -1941,13 +2041,18 @@
     if (!text && !file) { toast('Pehle message likhein ya file lagayein.'); return; }
     var err = validateAttach(file);
     if (err) { toast(err); return; }
-    var btn = $('wa-send-btn');
-    if (btn) btn.disabled = true;
-    // Speed: box foran saaf — message gaya hua lage, doosra likhna
-    // shuru kar sakain. Fail ho to likha hua wapas aa jayega.
+    // Instant Send: box foran saaf aur bubble foran screen par —
+    // server ka jawab peeche aata rahega, Send rukega nahi.
     state.inboxDraft = '';
     state.inboxFile = null;
     if (ta) { ta.value = ''; autoGrowComposer(); syncComposerButtons(); }
+    var temp = addOptimisticWa(to, file ? {
+      type: file.type === 'application/pdf' ? 'document' : 'image',
+      body: text || file.name, mediaName: file.name, mediaMime: file.type,
+      localBlob: file,
+    } : { type: 'text', body: text });
+    var focusBox = $('wa-composer-text');
+    if (focusBox) focusBox.focus();
     try {
       if (file) {
         var fd = new FormData();
@@ -1955,13 +2060,11 @@
         fd.append('caption', text);
         fd.append('file', file, file.name);
         await apiForm('/api/wa-reply-media', fd);
-        toast('File bhej di.');
       } else {
         await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
-        toast('Jawab bhej diya.');
       }
+      markOptimisticSent(temp);
       state.inboxScrollBottom = true;
-      if (btn) btn.disabled = false;
       // Poori list dobara load nahi — sirf khuli chat peeche se
       // refresh, button/box is ka intezar nahi karte.
       refreshOpenThread().then(function (changed) {
@@ -1969,13 +2072,22 @@
       }).catch(function () {});
       pollInbox();
     } catch (e) {
-      // Fail ho to likha hua aur file wapas, dobara bhej sakain.
-      state.inboxDraft = text;
-      state.inboxFile = file;
       var rt = $('wa-composer-text');
-      if (rt) { rt.value = text; autoGrowComposer(); syncComposerButtons(); }
+      var boxBusy = !!((rt && rt.value.trim()) || state.inboxFile);
+      if (!boxBusy && state.openThread === to) {
+        // Fail ho to likha hua aur file wapas, dobara bhej sakain.
+        removeOptimisticWa(temp);
+        state.inboxDraft = text;
+        state.inboxFile = file;
+        renderInbox();
+        var rt2 = $('wa-composer-text');
+        if (rt2) { rt2.value = text; autoGrowComposer(); syncComposerButtons(); rt2.focus(); }
+      } else {
+        // Doosra message likhna shuru kar diya ho to usay na chhedein;
+        // fail wala bubble laal nishan ke saath wahin rahega.
+        markOptimisticFailed(temp, e);
+      }
       if (e.message !== 'unauthorized') toast(e.message);
-      if (btn) btn.disabled = false;
     }
   }
 
@@ -2490,6 +2602,10 @@
     var to = state.openThread;
     if (!to) return;
     if (!blob || blob.size < 1000) { toast('Voice bohat choti hai. Thoda lamba bol kar bhejein.'); return; }
+    var temp = addOptimisticWa(to, {
+      type: 'audio', body: '[audio]', mediaName: 'voice-message.' + recordExt(type),
+      mediaMime: type || blob.type || 'audio/mp4', localBlob: blob,
+    });
     // PC Chrome webm deta hai jo WhatsApp nahi leta (laal ! aa jata
     // tha) — ogg/opus mein badal kar bhejein (25 Dec 2026 fix).
     // Naam par bharosa nahi, asal bytes dekhein: EBML nishan = webm
@@ -2498,28 +2614,29 @@
     var isWebm = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
     if (isWebm || /webm/.test(type || '')) {
       var ogg = await webmToOggOpus(blob);
-      if (!ogg) { toast('Voice nahi bheja ja saka. Page refresh karke dobara record karein.'); return; }
+      if (!ogg) {
+        markOptimisticFailed(temp, new Error('Voice nahi bheja ja saka. Page refresh karke dobara record karein.'));
+        toast('Voice nahi bheja ja saka. Page refresh karke dobara record karein.');
+        return;
+      }
       blob = ogg; type = 'audio/ogg';
     }
-    var btn = $('wa-send-btn');
-    if (btn) btn.disabled = true;
     try {
       var fd = new FormData();
       fd.append('to', to);
       fd.append('caption', '');
       fd.append('file', blob, 'voice-message.' + recordExt(type));
       await apiForm('/api/wa-reply-media', fd);
-      toast('Voice message bhej diya.');
+      markOptimisticSent(temp);
       state.inboxScrollBottom = true;
       refreshOpenThread().then(function (changed) {
         if (changed && !userBusyInInbox()) renderInbox();
       }).catch(function () {});
       pollInbox();
     } catch (e) {
+      markOptimisticFailed(temp, e);
       if (e.message !== 'unauthorized') toast(e.message);
     } finally {
-      var b2 = $('wa-send-btn');
-      if (b2) b2.disabled = false;
       syncComposerButtons();
     }
   }
@@ -2530,15 +2647,21 @@
   async function sendWaLocation() {
     var to = state.openThread;
     if (!to) return;
+    var temp = addOptimisticWa(to, {
+      type: 'location',
+      body: '📍 Location: State Life Saudabad Malir Area Office\nKarachi\n' +
+        'https://www.google.com/maps/search/?api=1&query=State+Life+Saudabad+Malir+Area+Office+Karachi',
+    });
     try {
       await api('/api/wa-reply-location', { method: 'POST', body: { to: to } });
-      toast('Office location bhej di.');
+      markOptimisticSent(temp);
       state.inboxScrollBottom = true;
       refreshOpenThread().then(function (changed) {
         if (changed && !userBusyInInbox()) renderInbox();
       }).catch(function () {});
       pollInbox();
     } catch (e) {
+      markOptimisticFailed(temp, e);
       if (e.message !== 'unauthorized') toast(e.message);
     }
   }
