@@ -10,32 +10,14 @@
 (function () {
   'use strict';
 
-  // Same-origin API pehle (24 Dec 2026 raat): mobile se
-  // api.mrinsurance.pk fetch rukta tha, mrinsurance.pk khulta tha.
-  // Pehle mrinsurance.pk/dashboard/api (Cloudflare route), fail ho to
-  // api.mrinsurance.pk — jo chal jaye wohi yaad rehta hai.
-  var API_BASES = [];
-  // 26 Dec 2026 Failed to fetch fix: same-origin route
-  // (mrinsurance.pk/dashboard/api) ab GitHub Pages par girta hai
-  // (GET 404 / POST 405) kyunke DNS proxy band hai — asal worker
-  // api.mrinsurance.pk par hai, is liye wohi pehle try ho.
-  // Same-origin doosra route backup rahega.
-  // 26 Dec 2026 Request failed (404) fix: band same-origin route
-  // (mrinsurance.pk/dashboard/api) list se hi hata diya — api route
-  // par network hichki aaye to wohi band route aakhir mein GitHub
-  // ka HTML 404 de kar toast bana deta tha. Ab sirf asal worker
-  // route hai, hichki par wohi dobara try hoga.
-  ['https://api.mrinsurance.pk'].forEach(function (b) {
-    b = String(b || '').replace(/\/$/, '');
-    if (/^https?:\/\//.test(b) && API_BASES.indexOf(b) === -1) API_BASES.push(b);
-  });
-  var API_BASE = API_BASES[0] || '';
-  try {
-    var savedBase = localStorage.getItem('mi-api-base');
-    // Purana saved same-origin route band hai — use yaad na rakhein,
-    // warna har call pehle wahin ja kar Failed to fetch deti hai.
-    if (savedBase === 'https://api.mrinsurance.pk') API_BASE = savedBase;
-  } catch (e) {}
+  // API LOCK (26 Dec 2026 paka hal): API website se bilkul alag hai.
+  // Dashboard sirf api.mrinsurance.pk se data mangega — website
+  // (GitHub Pages) par API call kabhi nahi jayegi, is liye website
+  // deploy se API route toot hi nahi sakta. Koi doosra/backup route
+  // nahi, saved purana route bhi nahi parha jata.
+  var API_BASE = 'https://api.mrinsurance.pk';
+  var API_BASES = [API_BASE];
+  try { localStorage.removeItem('mi-api-base'); } catch (e) {}
   var OWNER_NAME = 'Ali Salman';
   var OWNER_PHONE = '0336-3598210'; // shown in every message so clients call back here
   var TOKEN_KEY = 'mi-dashboard-token';
@@ -420,7 +402,7 @@
     for (var i = 0; i < tries; i++) {
       try {
         var ctl = ('AbortController' in window) ? new AbortController() : null;
-        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
         var o = Object.assign({}, opts, ctl ? { signal: ctl.signal } : {});
         var res = await fetch(url, o);
         if (timer) clearTimeout(timer);
@@ -467,9 +449,13 @@
     throw new Error('Network masla hai — thodi dair baad dobara koshish karein.');
   }
 
+  function isNetworkErr(e) {
+    return !!(e && /Network masla|Failed to fetch|Load failed/i.test(e.message || ''));
+  }
   async function api(path, options) {
     options = options || {};
-    var headers = { 'Content-Type': 'application/json' };
+    var headers = {};
+    if (options.body) headers['Content-Type'] = 'application/json';
     var token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
     var method = options.method || 'GET';
@@ -477,7 +463,7 @@
       method: method,
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
-    }, method === 'GET' ? 5 : 1, true); // GET par network hichki mein 5 koshish, waqfa barhta hua (26 Dec Network masla fix)
+    }, method === 'GET' ? 3 : 1, true); // GET: api route par 3 koshish
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -661,8 +647,14 @@
       }
     } catch (e) {
       pushSetupDone = false;
-      pushError = e.message || 'ON nahi hua.';
-      if (e.message !== 'unauthorized') toast('Notification ON nahi hua: ' + pushError);
+      if (isNetworkErr(e)) {
+        // Network hichki par header/toast nahi — peeche khud retry.
+        pushError = '';
+        setTimeout(function () { if (getToken()) setupPush(false); }, 30000);
+      } else {
+        pushError = e.message || 'ON nahi hua.';
+        if (e.message !== 'unauthorized') toast('Notification ON nahi hua: ' + pushError);
+      }
     }
     updatePushButton();
   }
@@ -728,7 +720,8 @@
       showApp();
       setTimeout(function () { setupPush(false); }, 1500);
     } catch (e) {
-      if (e.message !== 'unauthorized') toast(e.message);
+      if (e.message !== 'unauthorized' &&
+          !(isNetworkErr(e) && cacheLoad('dashboard') && cacheLoad('clients'))) toast(e.message);
     }
   }
 
@@ -741,6 +734,22 @@
   }
   function cacheLoad(key) {
     try { return JSON.parse(localStorage.getItem('mi-cache-' + key) || 'null'); } catch (e) { return null; }
+  }
+
+  // Chat cache save (26 Dec 2026 network fix): refresh ke baad bhi
+  // khuli chat foran nazar aaye, fresh peeche se aaye. Sirf aakhri
+  // 30 asal message save hote hain, aarzi (optimistic) nahi.
+  function threadCacheSave(waId) {
+    try {
+      var c = state.threadCache[waId]; if (!c) return;
+      var msgs = (c.messages || []).filter(function (m) { return !isOptimisticWa(m); }).slice(-30);
+      localStorage.setItem('mi-thread-' + waId, JSON.stringify(
+        { messages: msgs, hasMore: !!c.hasMore, meta: c.meta || null }));
+    } catch (e) {}
+  }
+  function threadCacheLoad(waId) {
+    try { return JSON.parse(localStorage.getItem('mi-thread-' + waId) || 'null'); }
+    catch (e) { return null; }
   }
 
   async function loadAll() {
@@ -970,6 +979,7 @@
     if (d.meta) state.threadMeta = d.meta;
     state.threadCache[waId] = { messages: state.threadMessages,
       hasMore: state.threadHasMore, meta: state.threadMeta };
+    threadCacheSave(waId);
     state.inboxScrollBottom = true;
     renderInbox();
   }
@@ -3059,8 +3069,8 @@
     ['aaj', 'clients', 'team', 'history', 'inbox'].forEach(function (n) {
       $('tab-' + n).hidden = n !== name;
     });
-    if (name === 'history') loadHistory().catch(function (e) { if (e.message !== 'unauthorized') toast(e.message); });
-    if (name === 'inbox') loadInbox().catch(function (e) { if (e.message !== 'unauthorized') toast(e.message); });
+    if (name === 'history') loadHistory().catch(function (e) { if (e.message !== 'unauthorized' && !(isNetworkErr(e) && state.history.length)) toast(e.message); });
+    if (name === 'inbox') loadInbox().catch(function (e) { if (e.message !== 'unauthorized' && !(isNetworkErr(e) && state.conversations.length)) toast(e.message); });
   }
 
   // ---------- actions -------------------------------------------------------
@@ -3527,7 +3537,7 @@
         state.inboxSelectMode = false;
         state.inboxDraft = '';
         state.inboxFile = null;
-        var cachedThread = state.threadCache[state.openThread];
+        var cachedThread = state.threadCache[state.openThread] || threadCacheLoad(state.openThread);
         state.threadMessages = cachedThread ? cachedThread.messages : [];
         state.threadHasMore = cachedThread ? cachedThread.hasMore : false;
         state.threadMeta = cachedThread ? cachedThread.meta : null;
@@ -3536,9 +3546,16 @@
         });
         state.inboxScrollBottom = true;
         renderInbox();
-        loadThread(state.openThread).catch(function (e) {
-          if (e.message !== 'unauthorized') toast(e.message);
-        });
+        (function tryLoad(n) {
+          loadThread(state.openThread).catch(function (e) {
+            if (e.message === 'unauthorized') return;
+            // Network hichki: peeche khud dobara koshish, toast sirf
+            // tab jab screen par kuch bhi na ho aur koshishein khatam.
+            if (n < 3 && state.openThread) {
+              setTimeout(function () { if (state.openThread) tryLoad(n + 1); }, 4000 * n);
+            } else if (!state.threadMessages.length) toast(e.message);
+          });
+        })(1);
         return;
       }
       var release = ev.target.closest('[data-lead-release]');

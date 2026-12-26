@@ -1,7 +1,6 @@
 // Mr Insurance Dashboard — frontend settings
-// Same-origin API (24 Dec 2026 raat): mobile se api.mrinsurance.pk
-// fetch rukta tha. app.js pehle mrinsurance.pk/dashboard/api
-// (Cloudflare route) try karta hai, fail ho to api.mrinsurance.pk.
+// API LOCK (26 Dec 2026): API website se alag subdomain par hai.
+// Dashboard sirf yahin se data mangega; website deploy se ye nahi tootega.
 window.APP_CONFIG = {
   API_BASE: "https://api.mrinsurance.pk"
 };
