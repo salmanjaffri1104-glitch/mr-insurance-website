@@ -1,4 +1,4 @@
-// Mr Insurance Dashboard — service worker (v32b, 26 Dec 2026)
+// Mr Insurance Dashboard — service worker (v32d, 26 Dec 2026)
 // Kaam: (1) dashboard band ho tab bhi naye client message ki
 // notification, (2) naya version seedha khule — har change ke baad
 // "Internet nahi mil raha" wala page na aaye (Ali, 25 Dec 2026).
@@ -22,7 +22,7 @@ self.addEventListener('install', function (event) {
         fetch('/dashboard/', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/', r); })
           .catch(function () {}),
-        fetch('/dashboard/app.js?v=32b', { cache: 'no-store', credentials: 'same-origin' })
+        fetch('/dashboard/app.js?v=32d', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/app.js', r); })
           .catch(function () {})
       ]);
@@ -98,6 +98,8 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/dashboard/') !== 0 && url.pathname !== '/dashboard') return;
+  // API calls ko kabhi na roko (26 Dec 2026 Failed to fetch fix).
+  if (url.pathname.indexOf('/dashboard/api/') === 0) return;
   if (/\/(app-version\.json|sw\.js)$/.test(url.pathname)) return;
   // APK download ko kabhi na roko.
   if (/\.apk$/i.test(url.pathname)) return;

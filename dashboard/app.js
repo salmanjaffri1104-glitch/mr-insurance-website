@@ -15,16 +15,23 @@
   // Pehle mrinsurance.pk/dashboard/api (Cloudflare route), fail ho to
   // api.mrinsurance.pk — jo chal jaye wohi yaad rehta hai.
   var API_BASES = [];
-  [window.location.origin + '/dashboard',
-   (window.APP_CONFIG && window.APP_CONFIG.API_BASE) || '',
-   'https://api.mrinsurance.pk'].forEach(function (b) {
+  // 26 Dec 2026 Failed to fetch fix: same-origin route
+  // (mrinsurance.pk/dashboard/api) ab GitHub Pages par girta hai
+  // (GET 404 / POST 405) kyunke DNS proxy band hai — asal worker
+  // api.mrinsurance.pk par hai, is liye wohi pehle try ho.
+  // Same-origin doosra route backup rahega.
+  ['https://api.mrinsurance.pk',
+   window.location.origin + '/dashboard',
+   (window.APP_CONFIG && window.APP_CONFIG.API_BASE) || ''].forEach(function (b) {
     b = String(b || '').replace(/\/$/, '');
     if (/^https?:\/\//.test(b) && API_BASES.indexOf(b) === -1) API_BASES.push(b);
   });
   var API_BASE = API_BASES[0] || '';
   try {
     var savedBase = localStorage.getItem('mi-api-base');
-    if (savedBase && API_BASES.indexOf(savedBase) !== -1) API_BASE = savedBase;
+    // Purana saved same-origin route band hai — use yaad na rakhein,
+    // warna har call pehle wahin ja kar Failed to fetch deti hai.
+    if (savedBase === 'https://api.mrinsurance.pk') API_BASE = savedBase;
   } catch (e) {}
   var OWNER_NAME = 'Ali Salman';
   var OWNER_PHONE = '0336-3598210'; // shown in every message so clients call back here
@@ -448,7 +455,7 @@
         return res;
       } catch (e) { lastErr = e; }
     }
-    throw lastErr || new Error('Network masla hai — thodi dair baad dobara koshish karein.');
+    throw new Error('Network masla hai — thodi dair baad dobara koshish karein.');
   }
 
   async function api(path, options) {
@@ -461,8 +468,7 @@
       method: method,
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
-    }, method === 'GET' ? 2 : 1,
-      method === 'GET' || path === '/api/push-subscribe' || path === '/api/push-unsubscribe');
+    }, method === 'GET' ? 2 : 1, true); // har call par doosra route bhi try ho (26 Dec Failed to fetch fix)
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -1656,6 +1662,30 @@
     copyWaText(numCopy, 'Number copy ho gaya — paste karke call kar lein.');
   }
 
+  // 24 ghante window (Ali, 26 Dec 2026): client ke aakhri message
+  // se 24h ke andar aam message ja sakta hai, us ke baad sirf
+  // approved template. lastIncomingAt worker deta hai; na ho to
+  // purani maloomat se andaza (aakhri message client ka ho to wohi).
+  function waWindowInfo(lastIncomingAt, fallback) {
+    var t = lastIncomingAt ? Date.parse(lastIncomingAt) : NaN;
+    if (isNaN(t) && fallback) t = Date.parse(fallback);
+    if (isNaN(t)) return { open: false, ago: 'koi message nahi aaya' };
+    var diff = Date.now() - t;
+    var mins = Math.max(0, Math.floor(diff / 60000));
+    var ago = mins < 1 ? 'abhi'
+      : mins < 60 ? mins + ' minute pehle'
+      : mins < 1440 ? Math.floor(mins / 60) + ' ghante pehle'
+      : Math.floor(mins / 1440) + ' din pehle';
+    return { open: diff < 24 * 3600 * 1000, ago: ago };
+  }
+  function waWindowLine(info) {
+    return info.open
+      ? '<div class="wa-window wa-window-open">Aakhri Message: ' + esc(info.ago) +
+        ' \u2022 Window Khuli Hai</div>'
+      : '<div class="wa-window wa-window-closed">Aakhri Message: ' + esc(info.ago) +
+        ' \u2022 24h Window Band Hai - Sirf Template Bhej Sakte Ho</div>';
+  }
+
   function inboxListHtml() {
       // Tamam chats, koi limit nahi — purani chat bhi list mein rehti
       // hai. Oopar search hai taake purani chat foran mil jaye.
@@ -1669,6 +1699,9 @@
         .filter(function (last) {
           if (filter === 'unread' && !Number(last.unreadCount || 0)) return false;
           if (filter === 'read' && Number(last.unreadCount || 0)) return false;
+          if (filter === 'window24' &&
+              waWindowInfo(last.lastIncomingAt,
+                last.direction === 'in' ? last.createdAt : '').open) return false;
           if (!q) return true;
           var hay = ((last.clientName || '') + ' ' + (last.name || '') + ' ' + last.waId +
             ' ' + waPreview(last)).toLowerCase();
@@ -1684,7 +1717,8 @@
         tabBtn('all', 'Sab') +
         tabBtn('unread', 'Unread' + (totalUnread ? ' <span class="wa-unread-badge">' +
           (totalUnread > 99 ? '99+' : totalUnread) + '</span>' : '')) +
-        tabBtn('read', 'Read') + '</div>' +
+        tabBtn('read', 'Read') +
+        tabBtn('window24', '24h Se Zyada Wale') + '</div>' +
         '<button type="button" class="wa-search-btn' + (searchOpen ? ' active' : '') +
         '" id="inbox-search-toggle" aria-label="Chat dhoondein" title="Chat dhoondein">' +
         WA_ICON.search + '</button></div>' +
@@ -1697,6 +1731,7 @@
         (order.length ? '' : '<p class="empty">' +
           (filter === 'unread' ? 'Koi unread chat nahi hai — sab parha hua hai.' :
            filter === 'read' ? 'Koi read chat nahi mili.' :
+           filter === 'window24' ? 'Koi chat 24 ghante se zyada purani nahi hai.' :
            'Is naam/number ki koi chat nahi mili.') + '</p>') +
         '<div class="wa-list">' + order.map(function (t) {
         var waId = t.waId, last = t.last;
@@ -1709,15 +1744,19 @@
           if (last.interested) sub += ' • Interested';
         }
         var unread = Number(last.unreadCount || 0);
+        var win = waWindowInfo(last.lastIncomingAt,
+          last.direction === 'in' ? last.createdAt : '');
         return '<div class="wa-contact' + (unread ? ' wa-contact-unread' : '') + (waId === state.openThread ? ' wa-contact-active' : '') +
           '" data-thread="' + esc(waId) + '">' + waAvatar(name, waId) +
-          '<div class="wa-contact-main"><div class="wa-contact-top"><b>' + esc(name) + '</b>' +
+          '<div class="wa-contact-main"><div class="wa-contact-top"><b class="' +
+          (win.open ? 'wa-name-open' : 'wa-name-closed') + '">' + esc(name) + '</b>' +
           (last.blocked ? '<span class="wa-blocked-tag">Blocked</span>' : '') +
           '<time>' + esc(waListTime(last.createdAt)) + '</time></div>' +
           '<div class="wa-contact-row"><div class="wa-contact-preview">' + esc(waPreview(last)) + '</div>' +
           (unread ? '<span class="wa-unread-badge">' + (unread > 99 ? '99+' : unread) + '</span>' : '') +
           '</div>' +
           (sub ? '<div class="wa-contact-sub">' + esc(sub) + '</div>' : '') +
+          waWindowLine(win) +
           '</div></div>';
       }).join('') + '</div>';
 
@@ -1743,6 +1782,16 @@
       }
     });
     var name = meta.clientName || meta.name || convName || msgName || state.openThread;
+    var convLastIn = '';
+    state.conversations.forEach(function (c) {
+      if (c.waId === state.openThread && c.lastIncomingAt) convLastIn = c.lastIncomingAt;
+    });
+    var lastInAt = meta.lastIncomingAt || convLastIn || '';
+    msgs.forEach(function (m) {
+      if (m.direction === 'in' && m.createdAt && m.createdAt > lastInAt) lastInAt = m.createdAt;
+    });
+    var winInfo = waWindowInfo(lastInAt, '');
+    state.threadWindowOpen = winInfo.open;
     var selectMode = !!state.inboxSelectMode;
 
     var html = '<div class="wa-chat">';
@@ -1751,7 +1800,8 @@
       '<div class="wa-chat-head-main">' +
       '<button class="wa-back" id="inbox-back" type="button" aria-label="Wapas">' + WA_ICON.back + '</button>' +
       waAvatar(name, state.openThread) +
-      '<div class="wa-chat-title"><b>' + esc(name) + '</b>' +
+      '<div class="wa-chat-title"><b class="' +
+      (winInfo.open ? 'wa-name-open' : 'wa-name-closed') + '">' + esc(name) + '</b>' +
       '<span class="wa-client-number" id="inbox-client-number" ' +
       'role="button" tabindex="0" title="Number dabayein to copy ho jayega">' + esc(state.openThread) + '</span></div>' +
       (meta.blocked ? '<span class="wa-blocked-tag">Blocked</span>' : '') +
@@ -1763,6 +1813,11 @@
       '<button class="btn btn-small wa-head-btn wa-head-danger" id="inbox-chat-delete" type="button">Chat delete</button>' +
       '<button class="btn btn-small wa-head-btn" id="inbox-select-toggle" type="button">' +
       (selectMode ? 'Cancel' : 'Select') + '</button></div></div>' +
+      '<div class="wa-window-banner ' +
+      (winInfo.open ? 'wa-window-open' : 'wa-window-closed') + '">Aakhri Message: ' +
+      esc(winInfo.ago) + (winInfo.open
+        ? ' \u2022 Window Khuli Hai'
+        : ' \u2022 24h Window Band Hai - Sirf Template Bhej Sakte Ho') + '</div>' +
       (meta.blocked
         ? '<div class="wa-blocked-banner">Ye client blocked hai — is ke message par auto-reply nahi jayega, ' +
           'aur aap bhi message nahi bhej sakte. Bhejna ho to pehle Unblock karein.</div>'
@@ -1846,7 +1901,7 @@
         esc(file.name) + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)</span>' +
         ' <button id="wa-file-remove" type="button" aria-label="File hatayein">' + WA_ICON.x + '</button>' : '') + '</div>' +
       '<div class="wa-composer-row" id="wa-composer-row">' +
-      '<div class="wa-attach-wrap">' +
+      '<div class="wa-attach-wrap"' + (winInfo.open ? '' : ' hidden') + '>' +
       '<div id="wa-attach-menu" class="wa-attach-menu" hidden>' +
       '<button id="wa-menu-file" class="wa-menu-item" type="button">' +
       '<span class="wa-menu-icon wa-menu-file">' + WA_ICON.image + '</span>Tasveer / PDF</button>' +
@@ -1856,11 +1911,19 @@
       '<button id="wa-attach-btn" class="wa-attach" type="button" aria-label="Attach karein" title="Tasveer, PDF ya office location">' + WA_ICON.clip + '</button>' +
       '</div>' +
       '<input type="file" id="wa-file-input" accept="image/jpeg,image/png,application/pdf" hidden>' +
-      '<textarea id="wa-composer-text" rows="1" placeholder="Message likhein…">' + esc(state.inboxDraft || '') + '</textarea>' +
+      (winInfo.open
+        ? '<textarea id="wa-composer-text" rows="1" placeholder="Message likhein…">' + esc(state.inboxDraft || '') + '</textarea>'
+        : '<textarea id="wa-composer-text" rows="1" disabled placeholder="24h Window Band Hai - Sirf Template Bhej Sakte Ho"></textarea>') +
+      (winInfo.open ? '' :
+        '<div class="wa-template-wrap">' +
+        '<div id="wa-template-menu" class="wa-attach-menu wa-template-menu" hidden>' +
+        '<button class="wa-menu-item" type="button" data-wa-template="premium_due_v2">' +
+        'Premium Due Reminder (premium_due_v2)</button></div>' +
+        '<button id="wa-template-btn" class="wa-template-btn" type="button">Template Bhejo</button></div>') +
       '<button id="wa-mic-btn" class="wa-send wa-mic" type="button" aria-label="Voice message record karein" title="Voice message"' +
-      (hasText || file ? ' hidden' : '') + '>' + WA_ICON.mic + '</button>' +
+      (!winInfo.open || hasText || file ? ' hidden' : '') + '>' + WA_ICON.mic + '</button>' +
       '<button id="wa-send-btn" class="wa-send" type="button" aria-label="Bhejein" title="Bhejein"' +
-      (hasText || file ? '' : ' hidden') + '>' + WA_ICON.send + '</button>' +
+      (winInfo.open && (hasText || file) ? '' : ' hidden') + '>' + WA_ICON.send + '</button>' +
       '</div>' +
       '<div class="wa-composer-row wa-record-row" id="wa-record-row" hidden>' +
       '<button id="wa-record-cancel" class="wa-record-cancel" type="button" aria-label="Recording cancel karein" title="Cancel">' + WA_ICON.trash + '</button>' +
@@ -1932,6 +1995,36 @@
     }
     wireWaVoice(audio);
     audio.play().catch(function () { toast('Voice nahi chala.'); });
+  }
+
+  async function sendWaTemplate(templateName) {
+    var menu = $('wa-template-menu');
+    if (menu) menu.hidden = true;
+    if (!state.openThread) return;
+    var meta = state.threadMeta || {};
+    var cname = meta.clientName || meta.name || '';
+    var p1 = window.prompt('Client ka naam likhein:', cname);
+    if (p1 === null) return;
+    var p2 = window.prompt('Policy number likhein (poora):', '');
+    if (p2 === null) return;
+    var p3 = window.prompt('Premium raqam likhein (Rs):', '');
+    if (p3 === null) return;
+    var p4 = window.prompt('Due date likhein:', '');
+    if (p4 === null) return;
+    var params = [p1, p2, p3, p4].map(function (x) { return String(x || '').trim(); });
+    if (params.some(function (x) { return !x; })) {
+      toast('Template ki tamam maloomat likhein.');
+      return;
+    }
+    if (!window.confirm('Template bhejein? Utility template takreeban Rs 4 fi message hai.')) return;
+    try {
+      await api('/api/wa-template', { method: 'POST',
+        body: { to: state.openThread, template: templateName, params: params } });
+      toast('Template bhej diya gaya.');
+      if (typeof loadThread === 'function') loadThread(state.openThread, true);
+    } catch (e) {
+      toast((e && e.message) || 'Template nahi gaya. Dobara koshish karein.');
+    }
   }
 
   function renderInbox() {
@@ -3249,6 +3342,13 @@
       if (openMsgMenu && !openMsgMenu.hidden && !ev.target.closest('#wa-msg-menu')) {
         closeWaMsgMenu();
       }
+      if (ev.target.closest('#wa-template-btn')) {
+        var tmenu = $('wa-template-menu');
+        if (tmenu) tmenu.hidden = !tmenu.hidden;
+        return;
+      }
+      var tplBtn = ev.target.closest('[data-wa-template]');
+      if (tplBtn) { sendWaTemplate(tplBtn.dataset.waTemplate); return; }
       if (ev.target.closest('#wa-send-btn')) { sendWaComposer(); return; }
       if (ev.target.closest('#wa-mic-btn')) { startWaRecording(); return; }
       if (ev.target.closest('#wa-record-cancel')) { finishWaRecording(false); toast('Voice cancel ho gaya.'); return; }
