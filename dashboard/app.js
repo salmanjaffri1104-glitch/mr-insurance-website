@@ -492,7 +492,8 @@
           return data;
         }
         lastData = data; lastStatus = res.status;
-        if (res.status !== 401) break;
+        // 405/404/5xx par rukna nahi (26 Dec 2026 Samreen): pehla
+        // route GitHub Pages par gir jaye to doosra route lazmi try ho.
       } catch (e) { lastErr = e; }
     }
     if (lastErr && !lastStatus) throw lastErr;
