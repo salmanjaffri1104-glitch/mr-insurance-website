@@ -1720,7 +1720,23 @@
   function inboxThreadHtml() {
     var msgs = waSortAsc(state.threadMessages);
     var meta = state.threadMeta || threadMeta(msgs);
-    var name = meta.clientName || meta.name || state.openThread;
+    // Naam header mein barqarar (Ali, 26 Dec 2026): aakhri message
+    // hamari taraf se gaya ho to us par client ka naam nahi hota,
+    // is liye naam list wali chat se, warna client ke apne kisi
+    // message se lein — sirf number kabhi na reh jaye.
+    var convName = '';
+    state.conversations.forEach(function (c) {
+      if (c.waId === state.openThread && (c.clientName || c.name)) {
+        convName = c.clientName || c.name;
+      }
+    });
+    var msgName = '';
+    msgs.forEach(function (m) {
+      if (m.direction === 'in' && (m.clientName || m.name)) {
+        msgName = m.clientName || m.name;
+      }
+    });
+    var name = meta.clientName || meta.name || convName || msgName || state.openThread;
     var selectMode = !!state.inboxSelectMode;
 
     var html = '<div class="wa-chat">';
