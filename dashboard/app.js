@@ -20,9 +20,12 @@
   // (GET 404 / POST 405) kyunke DNS proxy band hai — asal worker
   // api.mrinsurance.pk par hai, is liye wohi pehle try ho.
   // Same-origin doosra route backup rahega.
-  ['https://api.mrinsurance.pk',
-   window.location.origin + '/dashboard',
-   (window.APP_CONFIG && window.APP_CONFIG.API_BASE) || ''].forEach(function (b) {
+  // 26 Dec 2026 Request failed (404) fix: band same-origin route
+  // (mrinsurance.pk/dashboard/api) list se hi hata diya — api route
+  // par network hichki aaye to wohi band route aakhir mein GitHub
+  // ka HTML 404 de kar toast bana deta tha. Ab sirf asal worker
+  // route hai, hichki par wohi dobara try hoga.
+  ['https://api.mrinsurance.pk'].forEach(function (b) {
     b = String(b || '').replace(/\/$/, '');
     if (/^https?:\/\//.test(b) && API_BASES.indexOf(b) === -1) API_BASES.push(b);
   });
@@ -447,7 +450,12 @@
         // api POST par 405 kabhi nahi deta, to doosra route try
         // karne se message dobara nahi jata — pehla route worker
         // tak gaya hi nahi tha.
-        if ((res.status === 405 || (res.status === 404 && ct.indexOf('text/html') !== -1)) && i < bases.length - 1) continue;
+        if (res.status === 405 || (res.status === 404 && ct.indexOf('text/html') !== -1)) {
+          // Band route ka jawab kabhi screen par nahi — agla route,
+          // warna saaf network message (404 toast nahi).
+          lastErr = new Error('Network masla hai — thodi dair baad dobara koshish karein.');
+          continue;
+        }
         if (API_BASE !== bases[i]) {
           API_BASE = bases[i];
           try { localStorage.setItem('mi-api-base', API_BASE); } catch (e) {}
@@ -468,7 +476,7 @@
       method: method,
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
-    }, method === 'GET' ? 2 : 1, true); // har call par doosra route bhi try ho (26 Dec Failed to fetch fix)
+    }, method === 'GET' ? 4 : 1, true); // GET par network hichki mein 4 koshish (26 Dec 404 fix)
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));

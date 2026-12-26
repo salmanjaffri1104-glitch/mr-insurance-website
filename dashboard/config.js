@@ -3,5 +3,5 @@
 // fetch rukta tha. app.js pehle mrinsurance.pk/dashboard/api
 // (Cloudflare route) try karta hai, fail ho to api.mrinsurance.pk.
 window.APP_CONFIG = {
-  API_BASE: "https://mrinsurance.pk/dashboard"
+  API_BASE: "https://api.mrinsurance.pk"
 };
