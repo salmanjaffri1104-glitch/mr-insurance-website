@@ -424,11 +424,11 @@
         var o = Object.assign({}, opts, ctl ? { signal: ctl.signal } : {});
         var res = await fetch(url, o);
         if (timer) clearTimeout(timer);
-        if (res.status >= 502 && i < tries - 1) { await sleepMs(350 * Math.pow(2, i)); continue; }
+        if (res.status >= 502 && i < tries - 1) { await sleepMs(600 * Math.pow(2, i)); continue; }
         return res;
       } catch (e) {
         lastErr = e;
-        if (i < tries - 1) await sleepMs(350 * Math.pow(2, i));
+        if (i < tries - 1) await sleepMs(600 * Math.pow(2, i));
       }
     }
     throw lastErr || new Error('Network masla hai — thodi dair baad dobara koshish karein.');
@@ -477,7 +477,7 @@
       method: method,
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
-    }, method === 'GET' ? 4 : 1, true); // GET par network hichki mein 4 koshish (26 Dec 404 fix)
+    }, method === 'GET' ? 5 : 1, true); // GET par network hichki mein 5 koshish, waqfa barhta hua (26 Dec Network masla fix)
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -755,17 +755,47 @@
       try { fillSrSelects(); applyRoleUI(); render(); } catch (e) {}
     }
     startInboxPolling();
-    var both = await Promise.all([api('/api/dashboard'), api('/api/clients')]);
-    var dash = both[0], cl = both[1];
-    state.dashboard = dash;
-    state.me = dash.me || null;
-    state.srs = dash.srs;
-    cacheSave('dashboard', dash);
-    state.clients = cl.clients;
-    cacheSave('clients', cl.clients);
+    // Network masla fix (26 Dec 2026): dashboard/clients mein se aik
+    // fail ho to doosra phir bhi lag jaye; dono fail hon aur cache
+    // wala data screen par ho to toast nahi — peeche khud dobara
+    // koshish hogi. Cache na ho to error waisa hi upar jayega.
+    var settle = function (pr) {
+      return pr.then(function (v) { return { ok: true, v: v }; },
+        function (e) { return { ok: false, e: e }; });
+    };
+    var both = await Promise.all([settle(api('/api/dashboard')), settle(api('/api/clients'))]);
+    var dashR = both[0], clR = both[1];
+    if (!dashR.ok && dashR.e && dashR.e.message === 'unauthorized') throw dashR.e;
+    if (!clR.ok && clR.e && clR.e.message === 'unauthorized') throw clR.e;
+    if (!dashR.ok && !clR.ok) {
+      if (cachedDash && cachedClients) { scheduleLoadRetry(); return false; }
+      throw (dashR.e || clR.e);
+    }
+    if (dashR.ok && clR.ok) loadRetryCount = 0;
+    if (dashR.ok) {
+      state.dashboard = dashR.v;
+      state.me = dashR.v.me || null;
+      state.srs = dashR.v.srs;
+      cacheSave('dashboard', dashR.v);
+    }
+    if (clR.ok) {
+      state.clients = clR.v.clients;
+      cacheSave('clients', clR.v.clients);
+    }
     fillSrSelects();
     applyRoleUI();
     render();
+    if (!dashR.ok || !clR.ok) scheduleLoadRetry();
+    return true;
+  }
+  var loadRetryTimer = null, loadRetryCount = 0;
+  function scheduleLoadRetry() {
+    if (loadRetryTimer || loadRetryCount >= 10) return;
+    loadRetryCount++;
+    loadRetryTimer = setTimeout(function () {
+      loadRetryTimer = null;
+      if (getToken()) loadAll().catch(function () {});
+    }, 20000);
   }
 
   // Role-based view: an SR sees only their own clients, no SR Team tab, no
