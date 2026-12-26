@@ -318,6 +318,21 @@
   // dobara na bane — yehi hilne/ajeeb lagne ki bari wajah thi.
   var lastConvSig = '';
   var lastConvSigById = {};
+  // D1 fix v31v: poll sirf naye message (sinceId), poori list nahi.
+  var lastMaxMsgId = 0;
+  var lastFullInboxAt = 0;
+  function noteMaxMsgId(convs) {
+    (convs || []).forEach(function (c) {
+      if (Number(c.id) > lastMaxMsgId) lastMaxMsgId = Number(c.id);
+    });
+  }
+  function mergeConversations(changed) {
+    var byId = {};
+    state.conversations.forEach(function (c) { byId[c.waId] = c; });
+    (changed || []).forEach(function (c) { byId[c.waId] = c; });
+    return Object.keys(byId).map(function (k) { return byId[k]; })
+      .sort(function (a, b) { return Number(b.id) - Number(a.id); });
+  }
   function convSig(c) {
     return [c.waId, c.id, c.messageCount, c.unreadCount, c.blocked ? 1 : 0,
       c.assignedSrId || '', c.status || ''].join('|');
@@ -328,9 +343,17 @@
     if (inboxPollBusy || !getToken()) return;
     inboxPollBusy = true;
     try {
-      var d = await api('/api/wa-messages');
-      var convs = d.conversations || d.messages || [];
-      var hadNew = checkNewIncoming(convs);
+      // Har 5 minute aik full check (assign/block/read doosri jagah se
+      // badla ho to mil jaye), warna sirf sinceId ke baad ke naye.
+      var full = !lastMaxMsgId || (Date.now() - lastFullInboxAt > 5 * 60 * 1000);
+      var d = await api(full ? '/api/wa-messages'
+        : '/api/wa-messages?sinceId=' + lastMaxMsgId + '&limit=30');
+      var changedConvs = d.conversations || d.messages || [];
+      var hadNew = checkNewIncoming(changedConvs);
+      var convs = full ? changedConvs : mergeConversations(changedConvs);
+      if (full) lastFullInboxAt = Date.now();
+      noteMaxMsgId(changedConvs);
+      if (d.maxId && Number(d.maxId) > lastMaxMsgId) lastMaxMsgId = Number(d.maxId);
       var sig = convsSignature(convs);
       var convChanged = sig !== lastConvSig;
       var openChanged = false;
@@ -362,11 +385,11 @@
     inboxPollTimer = setInterval(function () {
       if (document.visibilityState === 'hidden') return;
       pollTick++;
-      // Inbox khula ho to har 10s, doosre tab par har 30s — awaz
-      // phir bhi aayegi, mobile par bojh kam parega.
+      // D1 fix v31v: Inbox par har 20s sirf naye message, doosre tab
+      // par har 60s. Push notification foran aati hai, poll sirf backup.
       if (state.tab !== 'inbox' && pollTick % 3 !== 0) return;
       pollInbox();
-    }, 10000);
+    }, 20000);
     window.addEventListener('online', pollInbox);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') pollInbox();
@@ -390,11 +413,11 @@
         var o = Object.assign({}, opts, ctl ? { signal: ctl.signal } : {});
         var res = await fetch(url, o);
         if (timer) clearTimeout(timer);
-        if (res.status >= 502 && i < tries - 1) { await sleepMs(1000 * Math.pow(2, i)); continue; }
+        if (res.status >= 502 && i < tries - 1) { await sleepMs(350 * Math.pow(2, i)); continue; }
         return res;
       } catch (e) {
         lastErr = e;
-        if (i < tries - 1) await sleepMs(1000 * Math.pow(2, i));
+        if (i < tries - 1) await sleepMs(350 * Math.pow(2, i));
       }
     }
     throw lastErr || new Error('Network masla hai — thodi dair baad dobara koshish karein.');
@@ -674,10 +697,14 @@
       return;
     }
     if (!getToken()) { showLogin(); return; }
+    // Speed (Ali, 25 Dec 2026 raat): cache wala data ho to app
+    // FORAN khule, fresh data peeche se aaye — pehle poora loadAll
+    // khatam honay tak screen ruki rehti thi, yehi der thi.
+    if (cacheLoad('dashboard') && cacheLoad('clients')) showApp();
     try {
       await loadAll();
       showApp();
-      setupPush(false);
+      setTimeout(function () { setupPush(false); }, 1500);
     } catch (e) {
       if (e.message !== 'unauthorized') toast(e.message);
     }
@@ -705,18 +732,18 @@
       if (cachedConvs) { state.conversations = cachedConvs; state.messages = cachedConvs; }
       try { fillSrSelects(); applyRoleUI(); render(); } catch (e) {}
     }
-    var dash = await api('/api/dashboard');
+    startInboxPolling();
+    var both = await Promise.all([api('/api/dashboard'), api('/api/clients')]);
+    var dash = both[0], cl = both[1];
     state.dashboard = dash;
     state.me = dash.me || null;
     state.srs = dash.srs;
     cacheSave('dashboard', dash);
-    var cl = await api('/api/clients');
     state.clients = cl.clients;
     cacheSave('clients', cl.clients);
     fillSrSelects();
     applyRoleUI();
     render();
-    startInboxPolling();
   }
 
   // Role-based view: an SR sees only their own clients, no SR Team tab, no
@@ -744,7 +771,7 @@
   }
 
   async function loadHistory() {
-    var h = await api('/api/history?limit=200');
+    var h = await api('/api/history?limit=30');
     state.history = h.history;
     renderHistory();
   }
@@ -761,6 +788,8 @@
     convs.forEach(function (c) { lastConvSigById[c.waId] = convSig(c); });
     state.conversations = convs;
     state.messages = convs;
+    lastFullInboxAt = Date.now();
+    noteMaxMsgId(convs);
     if (changed) cacheSave('conversations', convs);
     checkNewIncoming(convs);
     var threadChanged = false;
@@ -788,7 +817,7 @@
   }
 
   async function loadThread(waId) {
-    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=50');
+    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=30');
     if (state.openThread !== waId) return;
     state.threadMessages = waSortAsc(d.messages || []);
     state.threadHasMore = !!d.hasMore;
@@ -811,10 +840,18 @@
       return true;
     }
     var newest = state.threadMessages[state.threadMessages.length - 1].id;
-    // Aakhri 30 message dobara laayein: naye message ke saath purane
-    // bheje hue message ka tick status (grey -> blue) bhi update ho
-    // jata hai, warna blue tick chat band karke kholne par hi dikhta.
-    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=30');
+    // D1 fix v31v: sirf newest ke BAAD ke naye message (afterId).
+    // Tick status ke liye worker statusUpdates mein aakhri bheje hue
+    // message ki halat bhejta hai — poori chat dobara nahi aati.
+    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) +
+      '&afterId=' + encodeURIComponent(newest) + '&limit=30');
+    if (d.statusUpdates && d.statusUpdates.length) {
+      mergeThreadMessages(d.statusUpdates.map(function (u) {
+        var old = null;
+        state.threadMessages.forEach(function (m) { if (m.id === u.id) old = m; });
+        return old ? Object.assign({}, old, { status: u.status, statusError: u.statusError }) : null;
+      }).filter(Boolean));
+    }
     if (state.openThread !== waId) return false;
     if (d.meta) state.threadMeta = d.meta;
     var changed = mergeThreadMessages(d.messages || []);
@@ -836,7 +873,7 @@
     try {
       var oldest = state.threadMessages[0].id;
       var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) +
-        '&beforeId=' + encodeURIComponent(oldest) + '&limit=100');
+        '&beforeId=' + encodeURIComponent(oldest) + '&limit=30');
       if (state.openThread !== waId) return;
       mergeThreadMessages(d.messages || []);
       state.threadHasMore = !!d.hasMore;
@@ -1088,7 +1125,20 @@
   }
 
   var waMediaObserver = null;
-  function hydrateOneMedia(id) {
+  var waHydrateActive = 0, waHydrateQueue = [];
+  function hydrateOneMediaQueued(id) {
+    if (waMediaUrls[id]) { applyWaMedia(id, waMediaUrls[id]); return; }
+    waHydrateQueue.push(id);
+    pumpHydrateQueue();
+  }
+  function pumpHydrateQueue() {
+    while (waHydrateActive < 3 && waHydrateQueue.length) {
+      var id = waHydrateQueue.shift();
+      waHydrateActive++;
+      hydrateOneMedia(id, function () { waHydrateActive--; pumpHydrateQueue(); });
+    }
+  }
+  function hydrateOneMedia(id, done) {
       ensureWaMediaUrl(id).then(function (url) { applyWaMedia(id, url); })
         .catch(function () {
           document.querySelectorAll('[data-wa-media="' + id + '"]').forEach(function (el) {
@@ -1103,7 +1153,8 @@
             note.textContent = 'Media load nahi hua.';
             if (el.parentNode) el.parentNode.replaceChild(note, el);
           });
-        });
+        })
+        .then(function () { if (done) done(); }, function () { if (done) done(); });
   }
 
   // Media lazy (Ali, 25 Dec 2026): sirf screen ke qareeb wali
@@ -1121,13 +1172,13 @@
     });
     Object.keys(voiceIds).forEach(function (id) {
       if (waMediaUrls[id]) applyWaMedia(id, waMediaUrls[id]);
-      else hydrateOneMedia(id);
+      else hydrateOneMediaQueued(id);
     });
     var els = document.querySelectorAll('[data-wa-media]:not(.wa-voice-audio)');
     if (!('IntersectionObserver' in window)) {
       var ids = {};
       els.forEach(function (el) { ids[el.getAttribute('data-wa-media')] = true; });
-      Object.keys(ids).forEach(hydrateOneMedia);
+      Object.keys(ids).forEach(hydrateOneMediaQueued);
       return;
     }
     if (!waMediaObserver) {
@@ -1135,7 +1186,7 @@
         entries.forEach(function (en) {
           if (!en.isIntersecting) return;
           waMediaObserver.unobserve(en.target);
-          hydrateOneMedia(en.target.getAttribute('data-wa-media'));
+          hydrateOneMediaQueued(en.target.getAttribute('data-wa-media'));
         });
       }, { rootMargin: '500px 0px' });
     }
@@ -1892,6 +1943,11 @@
     if (err) { toast(err); return; }
     var btn = $('wa-send-btn');
     if (btn) btn.disabled = true;
+    // Speed: box foran saaf — message gaya hua lage, doosra likhna
+    // shuru kar sakain. Fail ho to likha hua wapas aa jayega.
+    state.inboxDraft = '';
+    state.inboxFile = null;
+    if (ta) { ta.value = ''; autoGrowComposer(); syncComposerButtons(); }
     try {
       if (file) {
         var fd = new FormData();
@@ -1904,18 +1960,20 @@
         await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
         toast('Jawab bhej diya.');
       }
-      // Bhejny ke baad box saaf (Ali, 23 Dec 2026): textarea bhi khali
-      // karein, warna renderInbox purana text draft mein wapas le aata
-      // hai aur bheja hua message box mein likha reh jata hai.
-      state.inboxDraft = '';
-      state.inboxFile = null;
-      if (ta) ta.value = '';
       state.inboxScrollBottom = true;
-      await loadInbox();
-      var nt = $('wa-composer-text');
-      if (nt) { nt.value = ''; autoGrowComposer(); syncComposerButtons(); nt.focus(); }
+      if (btn) btn.disabled = false;
+      // Poori list dobara load nahi — sirf khuli chat peeche se
+      // refresh, button/box is ka intezar nahi karte.
+      refreshOpenThread().then(function (changed) {
+        if (changed && !userBusyInInbox()) renderInbox();
+      }).catch(function () {});
+      pollInbox();
     } catch (e) {
-      // Fail ho to likha hua aur file waisi hi rahe, dobara bhej sakain.
+      // Fail ho to likha hua aur file wapas, dobara bhej sakain.
+      state.inboxDraft = text;
+      state.inboxFile = file;
+      var rt = $('wa-composer-text');
+      if (rt) { rt.value = text; autoGrowComposer(); syncComposerButtons(); }
       if (e.message !== 'unauthorized') toast(e.message);
       if (btn) btn.disabled = false;
     }
@@ -2088,6 +2146,9 @@
   // neeche likhne wali jagah par hi bar aati hai, timer + waveform
   // wahin chalte hain, gol send button dabate hi voice chala jata hai.
   window.__miNativeVoiceState = function (st) {
+    if (typeof waNativeStartWatch !== 'undefined' && waNativeStartWatch) {
+      clearTimeout(waNativeStartWatch); waNativeStartWatch = null;
+    }
     if (st === 'started') {
       waNativeRecording = true; waRecordPaused = false;
       waWaveLevels = []; setRecordUi(true); drawWave();
@@ -2114,10 +2175,29 @@
     } catch (e) { toast('Voice nahi bheja ja saka. Dobara koshish karein.'); }
   };
 
+  var waNativeStartWatch = null;
   async function startWaRecording() {
+    // Atki hui halat khud saaf (Ali, 25 Dec 2026 raat: voice button
+    // press hi nahi hota tha, app band karke kholna parta tha).
+    if (waNativeRecording && !($('wa-record-row') && !$('wa-record-row').hidden)) {
+      waNativeRecording = false;
+    }
+    if (waRecorder && waRecorder.state === 'inactive') { stopRecordTracks(); }
     if (waRecorder || waNativeRecording) return;
     if (window.MrInsuranceApp && window.MrInsuranceApp.startVoiceRecord) {
-      try { window.MrInsuranceApp.startVoiceRecord(); return; } catch (e) {}
+      try {
+        window.MrInsuranceApp.startVoiceRecord();
+        // Native 'started' na aaye to 2.5 second mein halat reset —
+        // button dobara dab sakega, app band nahi karna parega.
+        clearTimeout(waNativeStartWatch);
+        waNativeStartWatch = setTimeout(function () {
+          if (!waNativeRecording) {
+            setRecordUi(false); syncComposerButtons();
+            toast('Voice shuru nahi hua. Mic dobara dabayein.');
+          }
+        }, 2500);
+        return;
+      } catch (e) {}
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       toast('Is browser mein voice record nahi ho sakta. Chrome istemal karein.');
@@ -2431,7 +2511,10 @@
       await apiForm('/api/wa-reply-media', fd);
       toast('Voice message bhej diya.');
       state.inboxScrollBottom = true;
-      await loadInbox();
+      refreshOpenThread().then(function (changed) {
+        if (changed && !userBusyInInbox()) renderInbox();
+      }).catch(function () {});
+      pollInbox();
     } catch (e) {
       if (e.message !== 'unauthorized') toast(e.message);
     } finally {
@@ -2451,7 +2534,10 @@
       await api('/api/wa-reply-location', { method: 'POST', body: { to: to } });
       toast('Office location bhej di.');
       state.inboxScrollBottom = true;
-      await loadInbox();
+      refreshOpenThread().then(function (changed) {
+        if (changed && !userBusyInInbox()) renderInbox();
+      }).catch(function () {});
+      pollInbox();
     } catch (e) {
       if (e.message !== 'unauthorized') toast(e.message);
     }
@@ -2907,8 +2993,8 @@
         state.me = { role: data.role || 'admin', srId: data.srId || null,
           srName: data.srName || OWNER_NAME, srPhone: data.srPhone || OWNER_PHONE };
         err.hidden = true;
-        await loadAll();
         showApp();
+        await loadAll();
         setupPush(true);
       } catch (e) {
         err.textContent = e.message === 'unauthorized' ? 'Wrong password.' : e.message;
@@ -3355,7 +3441,7 @@
   // Latest app version — nayi APK aaye to yahan badlein. App ke andar
   // version nazar aata hai; purani app ho to "App update karein"
   // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
-  var LATEST_APP_VERSION = '2.5';
+  var LATEST_APP_VERSION = '2.6';
   function compareAppVersion(a, b) {
     var pa = String(a || '0').split('.'), pb = String(b || '0').split('.');
     for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
