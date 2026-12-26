@@ -345,7 +345,8 @@
   }
   function convSig(c) {
     return [c.waId, c.id, c.messageCount, c.unreadCount, c.blocked ? 1 : 0,
-      c.assignedSrId || '', c.status || '', c.clientName || c.name || ''].join('|');
+      c.assignedSrId || '', c.status || '', c.clientName || c.name || '',
+      c.lastIncomingAt || ''].join('|');
   }
   function convsSignature(convs) { return (convs || []).map(convSig).join(';'); }
 
@@ -383,7 +384,7 @@
       if (!convChanged && !threadChanged && !hadNew) { inboxPollBusy = false; return; }
       // Jawab likhte / select karte waqt screen dobara na banayein,
       // warna likha hua jawab ur jayega. Awaz phir bhi bajegi.
-      if ((hadNew || threadChanged) && state.tab === 'inbox' && !userBusyInInbox()) renderInbox();
+      if ((hadNew || threadChanged || convChanged) && state.tab === 'inbox' && !userBusyInInbox()) renderInbox();
     } catch (e) { /* network hichki par khamoshi — agla check 15s baad */ }
     inboxPollBusy = false;
   }
@@ -1674,9 +1675,32 @@
   // se 24h ke andar aam message ja sakta hai, us ke baad sirf
   // approved template. lastIncomingAt worker deta hai; na ho to
   // purani maloomat se andaza (aakhri message client ka ho to wohi).
+  // Waqt hamesha customer ke aakhri AAYE hue (incoming) message ka
+  // hai, hamare bheje hue ka nahi (Ali, 26 Dec 2026). Worker ISO
+  // UTC bhejta hai; purani rows mein baghair Z wala waqt bhi UTC hi
+  // hai, use Pakistan waqt samajh kar 5 ghante peeche na karein.
+  function waParseTime(v) {
+    if (v === null || v === undefined || v === '') return NaN;
+    if (typeof v === 'number' || /^\d+$/.test(String(v))) {
+      var n = Number(v);
+      return n > 1e12 ? n : n * 1000;
+    }
+    var str = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?(\.\d+)?$/.test(str)) {
+      str = str.replace(' ', 'T') + 'Z';
+    }
+    return Date.parse(str);
+  }
+  function waPktClock(t) {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true
+      }).format(new Date(t));
+    } catch (e) { return ''; }
+  }
   function waWindowInfo(lastIncomingAt, fallback) {
-    var t = lastIncomingAt ? Date.parse(lastIncomingAt) : NaN;
-    if (isNaN(t) && fallback) t = Date.parse(fallback);
+    var t = waParseTime(lastIncomingAt);
+    if (isNaN(t)) t = waParseTime(fallback);
     if (isNaN(t)) return { open: false, ago: 'koi message nahi aaya' };
     var diff = Date.now() - t;
     var mins = Math.max(0, Math.floor(diff / 60000));
@@ -1684,6 +1708,8 @@
       : mins < 60 ? mins + ' minute pehle'
       : mins < 1440 ? Math.floor(mins / 60) + ' ghante pehle'
       : Math.floor(mins / 1440) + ' din pehle';
+    var clock = waPktClock(t);
+    if (clock) ago += ' (' + clock + ' Pakistan time)';
     return { open: diff < 24 * 3600 * 1000, ago: ago };
   }
   function waWindowLine(info) {
@@ -1691,7 +1717,7 @@
       ? '<div class="wa-window wa-window-open">Aakhri Message: ' + esc(info.ago) +
         ' \u2022 Window Khuli Hai</div>'
       : '<div class="wa-window wa-window-closed">Aakhri Message: ' + esc(info.ago) +
-        ' \u2022 24h Window Band Hai - Sirf Template Bhej Sakte Ho</div>';
+        ' \u2022 24h Window Band Hai - Client khud message kare to window khulegi</div>';
   }
 
   function inboxListHtml() {
@@ -1796,7 +1822,8 @@
     });
     var lastInAt = meta.lastIncomingAt || convLastIn || '';
     msgs.forEach(function (m) {
-      if (m.direction === 'in' && m.createdAt && m.createdAt > lastInAt) lastInAt = m.createdAt;
+      if (m.direction === 'in' && m.createdAt &&
+          waParseTime(m.createdAt) > (waParseTime(lastInAt) || 0)) lastInAt = m.createdAt;
     });
     var winInfo = waWindowInfo(lastInAt, '');
     state.threadWindowOpen = winInfo.open;
@@ -1825,7 +1852,7 @@
       (winInfo.open ? 'wa-window-open' : 'wa-window-closed') + '">Aakhri Message: ' +
       esc(winInfo.ago) + (winInfo.open
         ? ' \u2022 Window Khuli Hai'
-        : ' \u2022 24h Window Band Hai - Sirf Template Bhej Sakte Ho') + '</div>' +
+        : ' \u2022 24h Window Band Hai - Client khud message kare to window khulegi') + '</div>' +
       (meta.blocked
         ? '<div class="wa-blocked-banner">Ye client blocked hai — is ke message par auto-reply nahi jayega, ' +
           'aur aap bhi message nahi bhej sakte. Bhejna ho to pehle Unblock karein.</div>'
@@ -1921,13 +1948,7 @@
       '<input type="file" id="wa-file-input" accept="image/jpeg,image/png,application/pdf" hidden>' +
       (winInfo.open
         ? '<textarea id="wa-composer-text" rows="1" placeholder="Message likhein…">' + esc(state.inboxDraft || '') + '</textarea>'
-        : '<textarea id="wa-composer-text" rows="1" disabled placeholder="24h Window Band Hai - Sirf Template Bhej Sakte Ho"></textarea>') +
-      (winInfo.open ? '' :
-        '<div class="wa-template-wrap">' +
-        '<div id="wa-template-menu" class="wa-attach-menu wa-template-menu" hidden>' +
-        '<button class="wa-menu-item" type="button" data-wa-template="premium_due_v2">' +
-        'Premium Due Reminder (premium_due_v2)</button></div>' +
-        '<button id="wa-template-btn" class="wa-template-btn" type="button">Template Bhejo</button></div>') +
+        : '<textarea id="wa-composer-text" rows="1" disabled placeholder="24h Window Band Hai - Client khud message kare to window khulegi"></textarea>') +
       '<button id="wa-mic-btn" class="wa-send wa-mic" type="button" aria-label="Voice message record karein" title="Voice message"' +
       (!winInfo.open || hasText || file ? ' hidden' : '') + '>' + WA_ICON.mic + '</button>' +
       '<button id="wa-send-btn" class="wa-send" type="button" aria-label="Bhejein" title="Bhejein"' +
@@ -2005,35 +2026,6 @@
     audio.play().catch(function () { toast('Voice nahi chala.'); });
   }
 
-  async function sendWaTemplate(templateName) {
-    var menu = $('wa-template-menu');
-    if (menu) menu.hidden = true;
-    if (!state.openThread) return;
-    var meta = state.threadMeta || {};
-    var cname = meta.clientName || meta.name || '';
-    var p1 = window.prompt('Client ka naam likhein:', cname);
-    if (p1 === null) return;
-    var p2 = window.prompt('Policy number likhein (poora):', '');
-    if (p2 === null) return;
-    var p3 = window.prompt('Premium raqam likhein (Rs):', '');
-    if (p3 === null) return;
-    var p4 = window.prompt('Due date likhein:', '');
-    if (p4 === null) return;
-    var params = [p1, p2, p3, p4].map(function (x) { return String(x || '').trim(); });
-    if (params.some(function (x) { return !x; })) {
-      toast('Template ki tamam maloomat likhein.');
-      return;
-    }
-    if (!window.confirm('Template bhejein? Utility template takreeban Rs 4 fi message hai.')) return;
-    try {
-      await api('/api/wa-template', { method: 'POST',
-        body: { to: state.openThread, template: templateName, params: params } });
-      toast('Template bhej diya gaya.');
-      if (typeof loadThread === 'function') loadThread(state.openThread, true);
-    } catch (e) {
-      toast((e && e.message) || 'Template nahi gaya. Dobara koshish karein.');
-    }
-  }
 
   function renderInbox() {
     var desktop = window.matchMedia && window.matchMedia('(min-width: 900px)').matches;
@@ -3350,13 +3342,6 @@
       if (openMsgMenu && !openMsgMenu.hidden && !ev.target.closest('#wa-msg-menu')) {
         closeWaMsgMenu();
       }
-      if (ev.target.closest('#wa-template-btn')) {
-        var tmenu = $('wa-template-menu');
-        if (tmenu) tmenu.hidden = !tmenu.hidden;
-        return;
-      }
-      var tplBtn = ev.target.closest('[data-wa-template]');
-      if (tplBtn) { sendWaTemplate(tplBtn.dataset.waTemplate); return; }
       if (ev.target.closest('#wa-send-btn')) { sendWaComposer(); return; }
       if (ev.target.closest('#wa-mic-btn')) { startWaRecording(); return; }
       if (ev.target.closest('#wa-record-cancel')) { finishWaRecording(false); toast('Voice cancel ho gaya.'); return; }
