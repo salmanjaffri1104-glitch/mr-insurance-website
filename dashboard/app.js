@@ -335,7 +335,7 @@
   }
   function convSig(c) {
     return [c.waId, c.id, c.messageCount, c.unreadCount, c.blocked ? 1 : 0,
-      c.assignedSrId || '', c.status || ''].join('|');
+      c.assignedSrId || '', c.status || '', c.clientName || c.name || ''].join('|');
   }
   function convsSignature(convs) { return (convs || []).map(convSig).join(';'); }
 

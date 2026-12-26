@@ -1,4 +1,4 @@
-// Mr Insurance Dashboard — service worker (v31z, 26 Dec 2026)
+// Mr Insurance Dashboard — service worker (v32a, 26 Dec 2026)
 // Kaam: (1) dashboard band ho tab bhi naye client message ki
 // notification, (2) naya version seedha khule — har change ke baad
 // "Internet nahi mil raha" wala page na aaye (Ali, 25 Dec 2026).
@@ -22,7 +22,7 @@ self.addEventListener('install', function (event) {
         fetch('/dashboard/', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/', r); })
           .catch(function () {}),
-        fetch('/dashboard/app.js?v=31z', { cache: 'no-store', credentials: 'same-origin' })
+        fetch('/dashboard/app.js?v=32a', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/app.js', r); })
           .catch(function () {})
       ]);
