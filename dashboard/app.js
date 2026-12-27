@@ -397,12 +397,12 @@
   // to fetch' dikhna hi nahi chahiye. GET 4 koshish, login/POST 2
   // (message dobara bhejne ka khatra na ho is liye send par retry nahi).
   function sleepMs(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  async function fetchRetry(url, opts, tries) {
+  async function fetchRetry(url, opts, tries, timeoutMs) {
     var lastErr = null;
     for (var i = 0; i < tries; i++) {
       try {
         var ctl = ('AbortController' in window) ? new AbortController() : null;
-        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 8000) : null;
         var o = Object.assign({}, opts, ctl ? { signal: ctl.signal } : {});
         var res = await fetch(url, o);
         if (timer) clearTimeout(timer);
@@ -419,13 +419,13 @@
   // Har base par koshish: network fail ya HTML 404 (route abhi nahi
   // laga) ho to agla base. POST par fallback sirf ijazat ho to
   // (message dobara bhejne ka khatra na ho).
-  async function fetchApi(path, opts, tries, allowFallback) {
+  async function fetchApi(path, opts, tries, allowFallback, timeoutMs) {
     var bases = [API_BASE].concat(API_BASES.filter(function (b) { return b !== API_BASE; }));
     if (!allowFallback) bases = bases.slice(0, 1);
     var lastErr = null;
     for (var i = 0; i < bases.length; i++) {
       try {
-        var res = await fetchRetry(bases[i] + path, opts, tries);
+        var res = await fetchRetry(bases[i] + path, opts, tries, timeoutMs);
         var ct = (res.headers.get('content-type') || '');
         // 405 hamesha band route hai (26 Dec 2026 voice fail): GitHub
         // Pages 405 bina content-type ke deta hai, is liye purani
@@ -463,7 +463,7 @@
       method: method,
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
-    }, method === 'GET' ? 3 : 1, true); // GET: api route par 3 koshish
+    }, options.tries || (method === 'GET' ? 3 : 1), true, options.timeoutMs); // GET: api route par 3 koshish
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -960,8 +960,23 @@
     return changed;
   }
 
-  async function loadThread(waId) {
-    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=30');
+  // Chat load fix (27 Dec 2026): aik hi chat ki request aik waqt
+  // mein sirf aik chale. Pehle click, poll aur loadInbox teenon
+  // aik saath wohi chat mang lete thay, requestein aapas mein
+  // phans kar timeout ho jati theen aur 'Network masla' aa jata tha.
+  var threadLoads = {};
+  var threadLoadFailedWaId = '';
+  function loadThread(waId) {
+    if (threadLoads[waId]) return threadLoads[waId];
+    var pr = loadThreadOnce(waId);
+    threadLoads[waId] = pr;
+    pr.then(function () { delete threadLoads[waId]; },
+      function () { delete threadLoads[waId]; });
+    return pr;
+  }
+  async function loadThreadOnce(waId) {
+    var d = await api('/api/wa-messages/thread?waId=' + encodeURIComponent(waId) + '&limit=30',
+      { timeoutMs: 20000, tries: 2 });
     if (state.openThread !== waId) return;
     var serverMessages = d.messages || [];
     var pending = state.threadMessages.filter(isOptimisticWa);
@@ -980,6 +995,7 @@
     state.threadCache[waId] = { messages: state.threadMessages,
       hasMore: state.threadHasMore, meta: state.threadMeta };
     threadCacheSave(waId);
+    if (threadLoadFailedWaId === waId) threadLoadFailedWaId = '';
     state.inboxScrollBottom = true;
     renderInbox();
   }
@@ -993,6 +1009,7 @@
     if (conv) state.threadMeta = conv;
     var realMessages = state.threadMessages.filter(function (m) { return !isOptimisticWa(m); });
     if (!realMessages.length) {
+      if (threadLoads[waId]) return false;
       await loadThread(waId);
       return true;
     }
@@ -1930,7 +1947,10 @@
       html += '<div class="wa-load-older"><button class="btn btn-small" id="inbox-load-older" type="button">' +
         'Purane message dekhein</button></div>';
     }
-    if (!msgs.length) html += '<p class="empty">Chat load ho rahi hai…</p>';
+    if (!msgs.length) html += '<p class="empty">' +
+      (threadLoadFailedWaId === state.openThread
+        ? 'Chat load nahi hui — peeche dobara koshish ho rahi hai…'
+        : 'Chat load ho rahi hai…') + '</p>';
     var lastDay = '';
     msgs.forEach(function (m) {
       var day = waDayKey(m.createdAt);
@@ -3545,14 +3565,20 @@
           if (c.waId === state.openThread) { state.threadMeta = c; c.unreadCount = 0; }
         });
         state.inboxScrollBottom = true;
+        threadLoadFailedWaId = '';
         renderInbox();
         (function tryLoad(n) {
-          loadThread(state.openThread).catch(function (e) {
-            if (e.message === 'unauthorized') return;
+          var waId = state.openThread;
+          loadThread(waId).catch(function (e) {
+            if (e.message === 'unauthorized' || state.openThread !== waId) return;
             // Network hichki: peeche khud dobara koshish, toast sirf
             // tab jab screen par kuch bhi na ho aur koshishein khatam.
-            if (n < 3 && state.openThread) {
-              setTimeout(function () { if (state.openThread) tryLoad(n + 1); }, 4000 * n);
+            if (n < 5) {
+              threadLoadFailedWaId = waId;
+              renderInbox();
+              setTimeout(function () {
+                if (state.openThread === waId) tryLoad(n + 1);
+              }, [3000, 6000, 10000, 15000][n - 1] || 15000);
             } else if (!state.threadMessages.length) toast(e.message);
           });
         })(1);
