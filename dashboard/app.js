@@ -2009,8 +2009,6 @@
       (winInfo.open
         ? '<textarea id="wa-composer-text" rows="1" placeholder="Message likhein…">' + esc(state.inboxDraft || '') + '</textarea>'
         : '<textarea id="wa-composer-text" rows="1" disabled placeholder="24h Window Band Hai - Client khud message kare to window khulegi"></textarea>') +
-      '<button id="wa-paste-btn" class="wa-paste" type="button" aria-label="Paste karein" title="Paste karein"' +
-      (winInfo.open ? '' : ' hidden') + '>Paste</button>' +
       '<button id="wa-mic-btn" class="wa-send wa-mic" type="button" aria-label="Voice message record karein" title="Voice message"' +
       (!winInfo.open || hasText || file ? ' hidden' : '') + '>' + WA_ICON.mic + '</button>' +
       '<button id="wa-send-btn" class="wa-send" type="button" aria-label="Bhejein" title="Bhejein"' +
@@ -3463,7 +3461,6 @@
       if (openMsgMenu && !openMsgMenu.hidden && !ev.target.closest('#wa-msg-menu')) {
         closeWaMsgMenu();
       }
-      if (ev.target.closest('#wa-paste-btn')) { pasteIntoComposer(); return; }
       if (ev.target.closest('#wa-send-btn')) { sendWaComposer(); return; }
       if (ev.target.closest('#wa-mic-btn')) { startWaRecording(); return; }
       if (ev.target.closest('#wa-record-cancel')) { finishWaRecording(false); toast('Voice cancel ho gaya.'); return; }
