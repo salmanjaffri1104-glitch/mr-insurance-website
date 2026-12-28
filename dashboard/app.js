@@ -2168,6 +2168,15 @@
     state.inboxScrollBottom = false;
     autoGrowComposer();
     hydrateWaMedia();
+    // Recording chal rahi ho to screen dobara banne par recording
+    // bar wapas dikhayein — pehle bar gayab ho jati thi aur voice
+    // ruk jata tha (Ali, 28 Dec 2026).
+    if ((typeof waRecorder !== 'undefined' && waRecorder) ||
+        (typeof waNativeRecording !== 'undefined' && waNativeRecording)) {
+      setRecordUi(true);
+      var recTime = $('wa-record-time');
+      if (recTime && waRecordStart) recTime.textContent = fmtRecordTime(recordElapsedMs());
+    }
   }
 
   function autoGrowComposer() {
@@ -2570,6 +2579,11 @@
     waRecordChunks = [];
     waRecordSend = false;
     rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) waRecordChunks.push(ev.data); };
+    rec.onerror = function () {
+      waRecordSend = false;
+      stopRecordTracks();
+      toast('Recording ruk gayi. Mic dobara dabayein.');
+    };
     rec.onstop = function () {
       var send = waRecordSend;
       var type = (rec.mimeType || mime || 'audio/webm').split(';')[0];
