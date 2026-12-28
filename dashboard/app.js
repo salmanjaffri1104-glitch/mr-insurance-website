@@ -2009,6 +2009,8 @@
       (winInfo.open
         ? '<textarea id="wa-composer-text" rows="1" placeholder="Message likhein…">' + esc(state.inboxDraft || '') + '</textarea>'
         : '<textarea id="wa-composer-text" rows="1" disabled placeholder="24h Window Band Hai - Client khud message kare to window khulegi"></textarea>') +
+      '<button id="wa-paste-btn" class="wa-paste" type="button" aria-label="Paste karein" title="Paste karein"' +
+      (winInfo.open ? '' : ' hidden') + '>Paste</button>' +
       '<button id="wa-mic-btn" class="wa-send wa-mic" type="button" aria-label="Voice message record karein" title="Voice message"' +
       (!winInfo.open || hasText || file ? ' hidden' : '') + '>' + WA_ICON.mic + '</button>' +
       '<button id="wa-send-btn" class="wa-send" type="button" aria-label="Bhejein" title="Bhejein"' +
@@ -2208,6 +2210,48 @@
     var has = !!((ta && ta.value.trim()) || state.inboxFile);
     mic.hidden = has;
     send.hidden = !has;
+  }
+
+  // Paste button (Ali, 28 Dec 2026): Ctrl+V na chale to button se
+  // clipboard ka text message box mein aa jaye.
+  async function pasteIntoComposer() {
+    var ta = $('wa-composer-text');
+    if (!ta || ta.disabled) return;
+    try {
+      if (navigator.clipboard.read) {
+        var items = await navigator.clipboard.read();
+        for (var ii = 0; ii < items.length; ii++) {
+          var types = items[ii].types || [];
+          for (var tt = 0; tt < types.length; tt++) {
+            if (types[tt] === 'image/png' || types[tt] === 'image/jpeg') {
+              var blob = await items[ii].getType(types[tt]);
+              var ext = types[tt] === 'image/png' ? 'png' : 'jpg';
+              var imgFile = new File([blob], 'paste-tasveer.' + ext, { type: types[tt] });
+              var imgErr = validateAttach(imgFile);
+              if (imgErr) { toast(imgErr); return; }
+              state.inboxFile = imgFile;
+              renderInbox();
+              var ct2 = $('wa-composer-text');
+              if (ct2) ct2.focus();
+              toast('Tasveer lag gayi — bhejne ke liye send dabayein.');
+              return;
+            }
+          }
+        }
+      }
+      var text = await navigator.clipboard.readText();
+      if (!text) { toast('Clipboard khali hai — pehle kuch copy karein.'); ta.focus(); return; }
+      var start = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
+      var end = ta.selectionEnd == null ? ta.value.length : ta.selectionEnd;
+      ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+      state.inboxDraft = ta.value;
+      ta.focus();
+      ta.setSelectionRange(start + text.length, start + text.length);
+      autoGrowComposer(); syncComposerButtons();
+    } catch (e) {
+      ta.focus();
+      toast('Paste ki ijazat nahi mili — box mein click karke Ctrl+V dabayein.');
+    }
   }
 
   async function sendWaComposer() {
@@ -3258,6 +3302,23 @@
         sendWaComposer();
       }
     });
+    document.addEventListener('paste', function (ev) {
+      if (!ev.target || ev.target.id !== 'wa-composer-text') return;
+      var files = (ev.clipboardData && ev.clipboardData.files) || [];
+      for (var fi = 0; fi < files.length; fi++) {
+        if (files[fi].type === 'image/png' || files[fi].type === 'image/jpeg') {
+          ev.preventDefault();
+          var imgErr2 = validateAttach(files[fi]);
+          if (imgErr2) { toast(imgErr2); return; }
+          state.inboxFile = files[fi];
+          renderInbox();
+          var ct3 = $('wa-composer-text');
+          if (ct3) ct3.focus();
+          toast('Tasveer lag gayi — bhejne ke liye send dabayein.');
+          return;
+        }
+      }
+    });
     document.addEventListener('input', function (ev) {
       if (ev.target && ev.target.id === 'inbox-search') {
         state.inboxSearch = ev.target.value;
@@ -3402,6 +3463,7 @@
       if (openMsgMenu && !openMsgMenu.hidden && !ev.target.closest('#wa-msg-menu')) {
         closeWaMsgMenu();
       }
+      if (ev.target.closest('#wa-paste-btn')) { pasteIntoComposer(); return; }
       if (ev.target.closest('#wa-send-btn')) { sendWaComposer(); return; }
       if (ev.target.closest('#wa-mic-btn')) { startWaRecording(); return; }
       if (ev.target.closest('#wa-record-cancel')) { finishWaRecording(false); toast('Voice cancel ho gaya.'); return; }

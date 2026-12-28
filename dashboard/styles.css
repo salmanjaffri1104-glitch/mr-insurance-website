@@ -293,3 +293,7 @@ main { max-width: 980px; margin: 0 auto; padding: 16px; }
   .summary-cards { grid-template-columns: repeat(4, 1fr); }
   .app-header h1 { font-size: 23px; }
 }
+
+/* Paste button (28 Dec 2026) */
+.wa-paste{flex:0 0 auto;border:1px solid #cfd8dc;background:#fff;color:#075e54;border-radius:18px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.wa-paste:hover{background:#e7f6f0}
