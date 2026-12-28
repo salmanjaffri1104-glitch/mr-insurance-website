@@ -2202,7 +2202,7 @@
     if (token) headers['Authorization'] = 'Bearer ' + token;
     // Voice/file send dono route par (26 Dec 2026): pehla route
     // 405 de to doosra lazmi try ho, warna voice ruk jata hai.
-    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, true);
+    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, true, 30000); // voice/file upload ko 30 second (28 Dec 2026: 8 second par voice ruk jata tha)
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
