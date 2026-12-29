@@ -503,7 +503,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code: code }),
-        }, 2);
+        }, 3, 30000); // login slow network par bhi 'Network masla' na de (29 Dec 2026 raat)
         var data = await res.json().catch(function () { return {}; });
         if (res.ok) {
           if (API_BASE !== bases[i]) {
@@ -2296,7 +2296,7 @@
     if (token) headers['Authorization'] = 'Bearer ' + token;
     // Voice/file send dono route par (26 Dec 2026): pehla route
     // 405 de to doosra lazmi try ho, warna voice ruk jata hai.
-    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, true, 60000); // voice/file upload ko 30 second (28 Dec 2026: 8 second par voice ruk jata tha)
+    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, true, 30000); // voice/file upload ko 30 second (28 Dec 2026: 8 second par voice ruk jata tha)
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -2950,22 +2950,15 @@
       blob = ogg; type = 'audio/ogg';
     }
     try {
-      var voiceErr = null, voiceOk = false;
-      for (var va = 0; va < 3 && !voiceOk; va++) {
-        try {
-          var fd = new FormData();
-          fd.append('to', to);
-          fd.append('caption', '');
-          fd.append('file', blob, 'voice-message.' + recordExt(type));
-          await apiForm('/api/wa-reply-media', fd);
-          voiceOk = true;
-        } catch (ve) {
-          voiceErr = ve;
-          if (ve.message === 'unauthorized' || !/Network masla|Request failed \(5/.test(ve.message || '')) break;
-          await sleepMs(1500 * (va + 1));
-        }
-      }
-      if (!voiceOk) throw voiceErr || new Error('Voice nahi gayi. Dobara koshish karein.');
+      // Aik hi koshish (29 Dec 2026 raat): worker voice store karke
+      // foran jawab deta hai aur Meta send peeche retry karta hai.
+      // Yahan dobara upload karne se wohi voice do dafa ja sakti thi
+      // aur slow Meta par generic 'Network masla' aata tha.
+      var fd = new FormData();
+      fd.append('to', to);
+      fd.append('caption', '');
+      fd.append('file', blob, 'voice-message.' + recordExt(type));
+      await apiForm('/api/wa-reply-media', fd);
       markOptimisticSent(temp);
       state.inboxScrollBottom = true;
       refreshOpenThread().then(function (changed) {
@@ -3481,7 +3474,7 @@
         await loadAll();
         setupPush(true);
       } catch (e) {
-        err.textContent = e.message === 'unauthorized' ? 'Wrong password.' : e.message;
+        err.textContent = /unauthorized|wrong password/i.test(e.message||'') ? 'Code ghalat hai — dobara sahi code likhein.' : (/failed to fetch|load failed|network/i.test(e.message||'') ? 'Network masla hai — internet check karke dobara Login dabayein.' : e.message);
         err.hidden = false;
       }
     });

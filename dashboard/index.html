@@ -492,6 +492,7 @@ body{background:var(--mi-cream);color:var(--mi-ink);overflow-x:hidden;-webkit-ta
 .btn-primary:hover{filter:brightness(1.06)}
 .btn-ghost{background:rgba(255,255,255,.12);border:1.5px solid var(--mi-gold2);color:#fff}
 .modal-actions .btn-ghost,.card-actions .btn-ghost{background:#fff;color:var(--mi-green);border-color:var(--mi-green)}
+.login-card .btn-ghost{background:#fff;color:var(--mi-green);border:1.5px solid var(--mi-green);font-weight:700}
 .btn-whatsapp{background:linear-gradient(180deg,#1eb85c,#128c4a);color:#fff}
 .btn-paid{background:linear-gradient(180deg,var(--mi-green2),var(--mi-green));color:#fff}
 .btn-small{padding:7px 14px}
@@ -1027,7 +1028,7 @@ html{scrollbar-gutter:stable}
     <h1>Mr Insurance Dashboard</h1>
     <p class="login-sub">Ali Salman ya SR — apna code daalein</p>
     <form id="login-form">
-      <label for="login-password">Apna code / password</label>
+      <label for="login-password">Apna code</label>
       <div class="password-field">
         <input id="login-password" type="password" autocomplete="current-password"
                placeholder="Apna code likhein" required>
@@ -1039,8 +1040,7 @@ html{scrollbar-gutter:stable}
       <p id="login-error" class="login-error" hidden></p>
       <button type="submit" class="btn btn-primary btn-block">Login</button>
     </form>
-    <p class="login-note">your code</p>
-    <button id="install-btn-login" class="btn btn-ghost btn-block" type="button" style="margin-top:10px">App install karein</button>
+        <button id="install-btn-login" class="btn btn-ghost btn-block" type="button" style="margin-top:10px">App install karein</button>
     <p id="app-version-login" class="login-note" hidden></p>
   </div>
 </div>
@@ -2345,6 +2345,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34d"></script>
+<script src="app.js?v=34f"></script>
 </body>
 </html>
