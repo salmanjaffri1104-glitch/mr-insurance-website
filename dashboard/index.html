@@ -1335,6 +1335,7 @@ html{scrollbar-gutter:stable}
 
   /* ---------- call state ---------- */
   var call = null; // {room, type, title, me, myName, stream, peers:{}, lastSignal, timers:[]}
+  var myInviteId = null; // meri bheji bajti call (kaatun to SR ghanti band)
   var screenEl = document.getElementById('mi-call-screen');
   var gridEl = document.getElementById('mi-call-grid');
   var headEl = document.getElementById('mi-call-head');
@@ -1509,8 +1510,14 @@ html{scrollbar-gutter:stable}
   }
 
   function endCall(notify) {
-    if (!call) return;
+    if (!call) { stopRing(); return; }
     var room = call.room;
+    // Call kaati aur SR ne abhi Receive nahi kiya: cancel bhejo,
+    // SR phone par ghanti/screen foran band ho jayegi (v33o).
+    if (notify && myInviteId) {
+      api('/api/call-invite', { method: 'POST', body: { id: myInviteId, action: 'cancel' } }).catch(function () {});
+    }
+    myInviteId = null;
     Object.keys(call.peers).forEach(function (k) {
       if (notify) sendSignal(k, 'bye', {});
       try { call.peers[k].pc.close(); } catch (e) {}
@@ -1596,7 +1603,7 @@ html{scrollbar-gutter:stable}
         var n = (d.fcmSent || 0) + (d.webSent || 0);
         toast(n > 0 ? 'Ghanti bhej di hai (' + n + ' device)' : 'Ghanti nahi gayi — SR ko app khol kar login karwayein');
         startCall(d.room, type, srName.charAt(0).toUpperCase() + srName.slice(1), true);
-        watchMine(d.inviteId);
+        myInviteId = d.inviteId; watchMine(d.inviteId);
       }).catch(function () { toast('Network masla hai — dobara koshish karein.'); });
     });
   });
@@ -1608,7 +1615,7 @@ html{scrollbar-gutter:stable}
       api('/api/call-alert', { method: 'POST', body: { type: type } }).then(function (d) {
         if (!d.room) { toast('Call nahi lagi — dobara koshish karein.'); return; }
         startCall(d.room, type, 'Ali Salman', true);
-        watchMine(d.inviteId);
+        myInviteId = d.inviteId; watchMine(d.inviteId);
       }).catch(function () { toast('Network masla hai — dobara koshish karein.'); });
     });
   });
@@ -1626,7 +1633,7 @@ html{scrollbar-gutter:stable}
           toast('Call reject kar di gayi hai.');
           endCall(false);
         }
-        if (d.mine && d.mine.id === inviteId && d.mine.status === 'accepted') stopRing();
+        if (d.mine && d.mine.id === inviteId && d.mine.status === 'accepted') { stopRing(); myInviteId = null; }
       }).catch(function () {});
     }, 3000);
   }
@@ -1662,7 +1669,10 @@ html{scrollbar-gutter:stable}
       if (d.invite) showIncoming(d.invite);
       else if (incoming) hideIncoming();
     }).catch(function () {});
-  }, 4000);
+  }, 2000);
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
+    if (e.data && e.data.kind === 'call-cancel' && incoming) hideIncoming();
+  });
   // Notification dabakar aaye (?call=<srId>&type=video): invite poll
   // se incoming screen khud aa jayegi; URL saaf kar do.
   try {
