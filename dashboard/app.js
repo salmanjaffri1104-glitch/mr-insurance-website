@@ -839,6 +839,8 @@
     if (sr) {
       roleEl.textContent = 'SR: ' + state.me.srName + ' — sirf aap ke apne clients dikhaye ja rahe hain';
       if (state.tab === 'team') switchTab('aaj');
+    } else if (state.me && state.me.role === 'am') {
+      roleEl.textContent = 'Area Manager — ' + state.me.srName + ' (sab SRs, sab clients)';
     } else {
       roleEl.textContent = 'Admin — Ali Salman (sab SRs, sab clients)';
     }
