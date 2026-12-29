@@ -373,6 +373,11 @@ main { max-width: 980px; margin: 0 auto; padding: 16px; }
 .wa-media{font-weight:600;margin-bottom:2px}
 .wa-img{display:block;max-width:100%;max-height:320px;border-radius:6px;cursor:pointer}
 .wa-sticker{display:block;width:160px;height:160px;max-width:100%;object-fit:contain}
+.wa-sticker-btn{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:none;background:#fff;color:#54656f;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.15);font-size:22px;line-height:1;padding:0}
+.wa-sticker-panel{display:flex;flex-wrap:wrap;gap:8px;padding:8px 4px;max-height:180px;overflow-y:auto}
+.wa-sticker-panel[hidden]{display:none}
+.wa-sticker-pick{width:72px;height:72px;object-fit:contain;cursor:pointer;background:#fff;border-radius:10px;padding:4px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.wa-sticker-empty{font-size:13px;color:#667781;padding:6px 2px}
 .wa-video{display:block;max-width:100%;max-height:320px;border-radius:6px;background:#000}
 .wa-audio{display:block;width:260px;max-width:100%;margin-top:4px}
 .wa-doc{display:flex;align-items:center;gap:10px;color:#111b21;text-decoration:none;min-width:min(260px,64vw);padding:4px 2px;cursor:pointer;-webkit-touch-callout:none}
@@ -1052,6 +1057,7 @@ html{scrollbar-gutter:stable}
     </div>
     <div class="header-actions">
       <button id="push-btn" class="btn btn-ghost" type="button" hidden>Notification ON karein</button>
+      <a id="training-btn" class="btn btn-ghost" href="https://meet.jit.si/mr-insurance-training-ali-salman" target="_blank" rel="noopener" style="text-decoration:none">Training</a>
       <button id="install-btn" class="btn btn-ghost" type="button">App install karein</button>
       <div class="header-logout"><button id="logout-btn" class="btn btn-ghost" type="button">Logout</button></div>
     </div>
@@ -1145,6 +1151,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=32r"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>

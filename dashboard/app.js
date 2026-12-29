@@ -1269,7 +1269,39 @@
     if (audio.readyState >= 1) showDuration();
   }
 
+  // Sticker save (Ali, 29 Dec 2026): aaya hua sticker khud
+  // localStorage mein save ho jaye, baad mein composer ke sticker
+  // button se kisi ko bhi bhej sakain. Login/session se koi lena
+  // dena nahi — sirf is browser ki apni jagah hai.
+  var WA_STICKER_KEY = 'mr_saved_stickers';
+  function waSavedStickers() {
+    try { return JSON.parse(localStorage.getItem(WA_STICKER_KEY) || '[]'); }
+    catch (e) { return []; }
+  }
+  function waSaveSticker(id, url) {
+    try {
+      var list = waSavedStickers();
+      if (list.some(function (x) { return x.id === id; })) return;
+      fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
+        if (!blob || blob.size > 500 * 1024) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          try {
+            var cur = waSavedStickers();
+            if (cur.some(function (x) { return x.id === id; })) return;
+            cur.unshift({ id: id, data: fr.result });
+            localStorage.setItem(WA_STICKER_KEY, JSON.stringify(cur.slice(0, 30)));
+          } catch (e) { /* jagah full ho to chup chaap chor dein */ }
+        };
+        fr.readAsDataURL(blob);
+      }).catch(function () {});
+    } catch (e) { /* ignore */ }
+  }
+
   function applyWaMedia(id, url) {
+    document.querySelectorAll('img.wa-sticker[data-wa-media="' + id + '"]').forEach(function () {
+      waSaveSticker(id, url);
+    });
     document.querySelectorAll('[data-wa-media="' + id + '"]').forEach(function (el) {
       if (el.classList && el.classList.contains('wa-voice-audio')) wireWaVoice(el);
       if (el.tagName === 'A') el.href = url; else el.src = url;
@@ -2006,6 +2038,7 @@
       '<button id="wa-attach-btn" class="wa-attach" type="button" aria-label="Attach karein" title="Tasveer, PDF ya office location">' + WA_ICON.clip + '</button>' +
       '</div>' +
       '<input type="file" id="wa-file-input" accept="image/jpeg,image/png,application/pdf" hidden>' +
+      (winInfo.open ? '<button id="wa-sticker-btn" class="wa-sticker-btn" type="button" aria-label="Saved sticker bhejein" title="Saved sticker">☺</button>' : '') +
       (winInfo.open
         ? '<textarea id="wa-composer-text" rows="1" placeholder="Message likhein…">' + esc(state.inboxDraft || '') + '</textarea>'
         : '<textarea id="wa-composer-text" rows="1" disabled placeholder="24h Window Band Hai - Client khud message kare to window khulegi"></textarea>') +
@@ -2023,6 +2056,7 @@
       '<button id="wa-record-pause" class="wa-record-pause" type="button" aria-label="Recording rokain / dobara shuru karein" title="Rokain">' + WA_ICON.pause + '</button>' +
       '<button id="wa-record-send" class="wa-send" type="button" aria-label="Voice message bhejein" title="Bhejein">' + WA_ICON.send + '</button>' +
       '</div>' +
+      '<div id="wa-sticker-panel" class="wa-sticker-panel" hidden></div>' +
       '<div class="wa-composer-hint">Jawab API number se jayega — aap ka apna number client ko nahi milega. Pin wale button se tasveer/PDF ya office location, mic se voice message bhej sakte hain.</div>' +
       '</div></div>';
 
@@ -3491,6 +3525,47 @@
         var menu2 = $('wa-attach-menu');
         if (menu2) menu2.hidden = true;
         sendWaLocation();
+        return;
+      }
+      if (ev.target.closest('#wa-sticker-btn')) {
+        var panel = $('wa-sticker-panel');
+        if (panel) {
+          if (panel.hidden) {
+            var saved = waSavedStickers();
+            panel.innerHTML = saved.length
+              ? saved.map(function (x) {
+                  return '<img class="wa-sticker-pick" data-wa-sticker-pick="' + esc(x.id) + '" src="' + x.data + '" alt="Sticker">';
+                }).join('')
+              : '<div class="wa-sticker-empty">Abhi koi sticker save nahi. Client sticker bhejega to khud save ho jayega.</div>';
+          }
+          panel.hidden = !panel.hidden;
+        }
+        return;
+      }
+      var stickerPick = ev.target.closest('[data-wa-sticker-pick]');
+      if (stickerPick) {
+        var pick = waSavedStickers().filter(function (x) {
+          return x.id === stickerPick.dataset.waStickerPick;
+        })[0];
+        if (pick) {
+          // Sticker webp hota hai, API image JPG/PNG leti hai — PNG
+          // bana kar file laga dein, phir Send dabane se jayega.
+          var simg = new Image();
+          simg.onload = function () {
+            var cv = document.createElement('canvas');
+            cv.width = simg.naturalWidth || 512;
+            cv.height = simg.naturalHeight || 512;
+            cv.getContext('2d').drawImage(simg, 0, 0);
+            cv.toBlob(function (blob) {
+              if (!blob) { toast('Sticker tayyar nahi hua.'); return; }
+              state.inboxFile = new File([blob], 'sticker.png', { type: 'image/png' });
+              renderInbox();
+              toast('Sticker lag gaya — Send dabayein.');
+            }, 'image/png');
+          };
+          simg.onerror = function () { toast('Sticker tayyar nahi hua.'); };
+          simg.src = pick.data;
+        }
         return;
       }
       if (ev.target.closest('#wa-attach-btn')) {
