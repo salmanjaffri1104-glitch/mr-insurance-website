@@ -252,6 +252,19 @@
     } catch (e) { /* ignore */ }
   }
 
+  // Call ghanti (29 Dec 2026): SR dashboard khula ho to push aane
+  // par service worker yahan khabar deta hai — ghanti + bolne wali
+  // awaz 'Ali Salman ki call hai'.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {};
+      if (d.kind !== 'call') return;
+      beepLoud(5);
+      speakAlert('Ali Salman ki call hai');
+      toast('Ali Salman ki call hai — notification dabakar jud jayein.');
+    });
+  }
+
   function resetInboxSoundState() {
     inboxBaselineDone = false;
     knownWaIds = {};

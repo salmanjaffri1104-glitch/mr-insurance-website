@@ -22,7 +22,7 @@ self.addEventListener('install', function (event) {
         fetch('/dashboard/', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/', r); })
           .catch(function () {}),
-        fetch('/dashboard/app.js?v=33b', { cache: 'no-store', credentials: 'same-origin' })
+        fetch('/dashboard/app.js?v=33d', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/app.js', r); })
           .catch(function () {})
       ]);
@@ -45,21 +45,30 @@ self.addEventListener('push', function (event) {
   try { data = event.data ? event.data.json() : {}; }
   catch (e) { data = { body: event.data ? event.data.text() : '' }; }
   var title = data.title || 'New client message';
-  event.waitUntil(self.registration.showNotification(title, {
-    body: data.body || 'Dashboard Inbox mein naya message aya hai.',
-    icon: 'logo.png',
-    badge: 'logo.png',
-    tag: 'mr-insurance-inbox',
-    renotify: true,
-    vibrate: [300, 150, 300, 150, 300],
-    data: { url: data.url || '/dashboard/' }
-  }));
+  var isCall = data.kind === 'call';
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, {
+      body: data.body || 'Dashboard Inbox mein naya message aya hai.',
+      icon: 'logo.png',
+      badge: 'logo.png',
+      tag: isCall ? 'mr-insurance-call' : 'mr-insurance-inbox',
+      renotify: true,
+      requireInteraction: isCall,
+      vibrate: isCall ? [500, 200, 500, 200, 500, 200, 500] : [300, 150, 300, 150, 300],
+      data: { url: data.url || '/dashboard/' }
+    }),
+    // Dashboard khula ho to wahan ghanti/awaz bajane ke liye khabar.
+    isCall ? self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then(function (list) { list.forEach(function (c) { c.postMessage({ kind: 'call' }); }); })
+      .catch(function () {}) : Promise.resolve()
+  ]));
 });
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   var url = (event.notification.data && event.notification.data.url) || '/dashboard/';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      if (url.indexOf('http') === 0) return self.clients.openWindow(url);
       for (var i = 0; i < list.length; i++) {
         if (list[i].url.indexOf('/dashboard') !== -1 && 'focus' in list[i]) return list[i].focus();
       }

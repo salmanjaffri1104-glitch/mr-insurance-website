@@ -1058,6 +1058,7 @@ html{scrollbar-gutter:stable}
     <div class="header-actions">
       <button id="push-btn" class="btn btn-ghost" type="button" hidden>Notification ON karein</button>
       <a id="training-btn" class="btn btn-ghost" href="https://meet.ffmuc.net/mr-insurance-training-ali-salman" target="_blank" rel="noopener" style="text-decoration:none">Training</a>
+      <button id="sr-call-btn" class="btn btn-ghost" type="button">SR Call</button>
       <button id="install-btn" class="btn btn-ghost" type="button">App install karein</button>
       <div class="header-logout"><button id="logout-btn" class="btn btn-ghost" type="button">Logout</button></div>
     </div>
@@ -1148,9 +1149,90 @@ html{scrollbar-gutter:stable}
   </div>
 </div>
 
+<!-- ============ SR CALL MODAL (v33c) ============ -->
+<style>
+.sr-call-row { display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid #e9edef; }
+.sr-call-row:last-of-type { border-bottom:none; }
+.sr-call-name { flex:1; font-weight:700; font-size:16px; }
+</style>
+<div id="sr-call-modal" class="modal" hidden>
+  <div class="modal-card">
+    <h2>SR Call</h2>
+    <p class="muted" style="margin-bottom:6px">Jis SR se baat karni hai, us ke Video ya Voice button dabayein. Button dabate hi SR ke phone par ghanti/notification jayegi: Ali Salman ki call hai.</p>
+      <div class="sr-call-row">
+        <span class="sr-call-name">Mahtab</span>
+        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-mahtab" data-call-sr="mahtab" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
+        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-mahtab#config.startWithVideoMuted=true" data-call-sr="mahtab" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none">Voice</a>
+      </div>
+      <div class="sr-call-row">
+        <span class="sr-call-name">Samreen</span>
+        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-samreen" data-call-sr="samreen" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
+        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-samreen#config.startWithVideoMuted=true" data-call-sr="samreen" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none">Voice</a>
+      </div>
+      <div class="sr-call-row">
+        <span class="sr-call-name">Imran</span>
+        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-imran" data-call-sr="imran" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
+        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-imran#config.startWithVideoMuted=true" data-call-sr="imran" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none">Voice</a>
+      </div>
+      <div class="sr-call-row">
+        <span class="sr-call-name">Mehvish</span>
+        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-mehvish" data-call-sr="mehvish" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
+        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-mehvish#config.startWithVideoMuted=true" data-call-sr="mehvish" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none">Voice</a>
+      </div>
+      <div class="sr-call-row">
+        <span class="sr-call-name">Bilawal</span>
+        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-bilawal" data-call-sr="bilawal" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
+        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-bilawal#config.startWithVideoMuted=true" data-call-sr="bilawal" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none">Voice</a>
+      </div>
+      <div class="sr-call-row">
+        <span class="sr-call-name">Irtiza</span>
+        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-irtiza" data-call-sr="irtiza" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
+        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-irtiza#config.startWithVideoMuted=true" data-call-sr="irtiza" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none">Voice</a>
+      </div>
+      <div class="sr-call-row">
+        <span class="sr-call-name">Murtaza</span>
+        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-murtaza" data-call-sr="murtaza" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
+        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-murtaza#config.startWithVideoMuted=true" data-call-sr="murtaza" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none">Voice</a>
+      </div>
+      <div class="sr-call-row">
+        <span class="sr-call-name">Shafeeq</span>
+        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-shafeeq" data-call-sr="shafeeq" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
+        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-shafeeq#config.startWithVideoMuted=true" data-call-sr="shafeeq" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none">Voice</a>
+      </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="sr-call-close">Band Karein</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('sr-call-btn');
+  var modal = document.getElementById('sr-call-modal');
+  var close = document.getElementById('sr-call-close');
+  if (!btn || !modal) return;
+  btn.addEventListener('click', function () { modal.hidden = false; });
+  if (close) close.addEventListener('click', function () { modal.hidden = true; });
+  modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
+  // Call ghanti (29 Dec 2026): Video/Voice dabane par SR ko push
+  // notification jaye 'Ali Salman ki call hai' room link ke saath.
+  modal.querySelectorAll('[data-call-sr]').forEach(function (a) {
+    a.addEventListener('click', function () {
+      try {
+        var token = localStorage.getItem('mi-dashboard-token') || '';
+        fetch('https://api.mrinsurance.pk/api/call-alert', {
+          method: 'POST', keepalive: true,
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ srName: a.getAttribute('data-call-sr'), type: a.getAttribute('data-call-type') })
+        }).catch(function () {});
+      } catch (e) {}
+    });
+  });
+})();
+</script>
+
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33b"></script>
+<script src="app.js?v=33d"></script>
 </body>
 </html>
