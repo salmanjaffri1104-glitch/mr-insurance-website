@@ -1238,7 +1238,7 @@ html{scrollbar-gutter:stable}
 .mi-inc{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:15px}
 .mi-inc button{width:76px;height:76px;border-radius:50%;border:none;font-size:34px;cursor:pointer;color:#fff}
 .mi-inc .recv{background:#25d366}
-.mi-inc .rej{background:#d93025;transform:rotate(135deg)}
+.mi-inc .rej{background:#d93025}
 </style>
 <div id="mi-call-screen" hidden>
   <div id="mi-call-head"></div>
@@ -1256,8 +1256,8 @@ html{scrollbar-gutter:stable}
   <h2 id="mi-inc-name">Ali Salman ki call hai</h2>
   <p id="mi-inc-type">Video call</p>
   <div class="mi-inc-btns">
-    <div class="mi-inc"><button type="button" class="rej" id="mi-inc-reject">📞</button><span>Reject</span></div>
-    <div class="mi-inc"><button type="button" class="recv" id="mi-inc-receive">📞</button><span>Receive</span></div>
+    <div class="mi-inc"><button type="button" class="rej" id="mi-inc-reject" aria-label="Reject"></button><span>Reject</span></div>
+    <div class="mi-inc"><button type="button" class="recv" id="mi-inc-receive" aria-label="Receive"></button><span>Receive</span></div>
   </div>
 </div>
 <script>
@@ -1322,7 +1322,7 @@ html{scrollbar-gutter:stable}
     var bol = function () {
       try {
         var u = new SpeechSynthesisUtterance(text);
-        u.rate = 0.72; u.lang = 'ur-PK';
+        u.rate = 0.75; u.lang = 'en-US';
         speechSynthesis.speak(u);
       } catch (e) {}
     };
@@ -1648,7 +1648,7 @@ html{scrollbar-gutter:stable}
     document.getElementById('mi-inc-type').textContent = (inv.type === 'voice' ? 'Voice' : 'Video') + ' call';
     document.getElementById('mi-inc-avatar').textContent = initials(inv.fromName);
     incEl.hidden = false;
-    startGhanti(inv.fromName === 'Ali Salman' ? 'Sir Ali Salman call kar rahe hain' : inv.fromName + ' call kar rahe hain');
+    startGhanti(inv.fromName === 'Ali Salman' ? 'Sir Ali Salman calling' : inv.fromName + ' calling');
   }
   function hideIncoming() { incoming = null; incEl.hidden = true; stopGhanti(); }
   document.getElementById('mi-inc-receive').addEventListener('click', function () {
@@ -1691,23 +1691,23 @@ html{scrollbar-gutter:stable}
      nahi. Group mein har SR sawal kar sakta hai, jawab Ali khud
      deta hai — koi auto-reply nahi. -->
 <div id="sr-chat-modal" class="modal" hidden>
-  <div class="modal-card" style="position:relative;max-width:520px;width:94vw;display:flex;flex-direction:column;max-height:90vh">
+  <div class="modal-card" style="position:relative;max-width:840px;width:96vw;height:92vh;display:flex;flex-direction:column;background:#efeae2;padding:16px;border-radius:16px">
     <button type="button" id="sr-chat-x" style="position:absolute;top:8px;right:12px;background:none;border:none;font-size:24px;cursor:pointer;color:#333;line-height:1">✕</button>
     <h2 id="sr-chat-title" style="margin:0 0 2px;padding-right:34px">Chat</h2>
     <div id="sr-chat-sub" style="color:#667781;font-size:13px;margin:0 0 10px"></div>
-    <div id="sr-chat-list" style="overflow-y:auto"></div>
-    <div id="sr-chat-thread" hidden style="flex-direction:column;min-height:0">
-      <button type="button" id="sr-chat-back" class="btn btn-ghost" style="align-self:flex-start;margin-bottom:8px">← Wapas</button>
+    <div id="sr-chat-list" style="overflow-y:auto;flex:1;min-height:0;background:#fff;border-radius:12px;padding:4px 14px"></div>
+    <div id="sr-chat-thread" hidden style="flex-direction:column;min-height:0;flex:1">
+      <button type="button" id="sr-chat-back" style="align-self:flex-start;margin-bottom:8px;background:#0b6e4f;color:#fff;border:none;border-radius:999px;padding:8px 18px;font-weight:700;cursor:pointer">← Wapas</button>
       <div id="sr-chat-manage" hidden style="margin-bottom:8px"></div>
-      <div id="sr-chat-msgs" style="overflow-y:auto;flex:1;min-height:240px;background:#ece5dd;border-radius:10px;padding:10px"></div>
+      <div id="sr-chat-msgs" style="overflow-y:auto;flex:1;min-height:0;background:#ece5dd;border-radius:12px;padding:14px"></div>
       <div id="sr-chat-status" style="color:#667781;font-size:13px;min-height:18px;margin-top:6px"></div>
       <div style="display:flex;gap:8px;margin-top:4px;align-items:center">
         <button type="button" id="sr-chat-attach" title="Photo, video ya file bhejein"
           style="flex:none;width:46px;height:46px;border-radius:50%;border:1px solid #ccc;background:#fff;font-size:20px;cursor:pointer">📎</button>
-        <input id="sr-chat-file" type="file" hidden
+        <input id="sr-chat-file" type="file" hidden style="display:none!important;width:0;height:0;position:absolute;opacity:0"
           accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt">
         <input id="sr-chat-input" type="text" placeholder="Message likhein…" autocomplete="off"
-          style="flex:1;min-width:0;padding:12px;border:1px solid #ccc;border-radius:999px;font-size:16px">
+          style="flex:1;min-width:0;width:auto;padding:13px 16px;border:none;border-radius:999px;font-size:16px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)">
         <button type="button" id="sr-chat-send" class="btn btn-primary" style="border-radius:999px;padding:0 20px;height:46px">Bhejein</button>
       </div>
     </div>
@@ -1742,7 +1742,7 @@ html{scrollbar-gutter:stable}
   function me() { return window.__miMe || {}; }
   function myKey() { return me().role === 'sr' ? 'sr:' + me().srId : 'admin'; }
   function fmtTime(iso) {
-    try { return new Date(iso).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+    try { return new Date(iso).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }); }
     catch (e) { return ''; }
   }
   function linkify(html) {
@@ -1936,6 +1936,10 @@ html{scrollbar-gutter:stable}
           '<div style="font-weight:700">Senior Admin</div>' +
           '<div style="color:#667781;font-size:13px;margin:2px 0 8px">Jis senior ko admin banayein, wo aap ke saath chat dekh aur jawab de sakega.</div>' +
           '<div id="sr-chat-admins-list" style="color:#667781;font-size:14px">Load ho raha hai…</div></div>';
+        html += '<div id="sr-chat-ams" style="margin-top:16px;border-top:1px solid #e9edef;padding-top:10px">' +
+          '<div style="font-weight:700">Area Manager (AM)</div>' +
+          '<div style="color:#667781;font-size:13px;margin:2px 0 8px">Jis ko AM banayein, wo sab groups ka admin hoga aur har group mein jawab de sakega.</div>' +
+          '<div id="sr-chat-ams-list" style="color:#667781;font-size:14px">Load ho raha hai…</div></div>';
       }
       listEl.innerHTML = html;
       listEl.querySelectorAll('[data-kind]').forEach(function (b) {
@@ -1946,7 +1950,7 @@ html{scrollbar-gutter:stable}
         });
       });
       if (d.canCreateGroup) wireCreateGroup();
-      if (me().role === 'admin') { loadSms(); loadAdmins(); }
+      if (me().role === 'admin') { loadSms(); loadAdmins(); loadAms(); }
     }).catch(function () { listEl.innerHTML = '<p>Network masla hai — dobara koshish karein.</p>'; });
   }
   function loadSms() {
@@ -2030,6 +2034,31 @@ html{scrollbar-gutter:stable}
       });
     }).catch(function () { box.textContent = 'Senior Admin list load nahi hui.'; });
   }
+
+  function loadAms() {
+    var box = document.getElementById('sr-chat-ams-list');
+    if (!box) return;
+    api('/api/sr-chat/ams').then(function (d) {
+      box.innerHTML = (d.srs || []).map(function (x) {
+        return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f2f5">' +
+          '<span style="flex:1;color:#111b21;font-weight:600">' + esc(x.name) +
+          (x.isAm ? ' <span style="color:#0b6e4f">★ AM</span>' : '') + '</span>' +
+          '<button type="button" data-am-sr="' + x.srId + '" data-enable="' + (x.isAm ? '0' : '1') + '" ' +
+          'class="btn ' + (x.isAm ? 'btn-ghost' : 'btn-primary') + '" style="border-radius:999px;padding:6px 14px">' +
+          (x.isAm ? 'AM hatayein' : 'AM banayein') + '</button></div>';
+      }).join('') || 'Koi SR nahi.';
+      box.querySelectorAll('[data-am-sr]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          api('/api/sr-chat/ams', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ srId: Number(b.getAttribute('data-am-sr')),
+              enable: b.getAttribute('data-enable') === '1' }) })
+            .then(loadAms).catch(function () { b.disabled = false; });
+        });
+      });
+    }).catch(function () { box.textContent = 'AM list load nahi hui.'; });
+  }
   function closeModal() {
     modal.hidden = true; openThreadKind = null; openSrId = null; openGroupId = null;
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -2089,6 +2118,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33m"></script>
+<script src="app.js?v=33q"></script>
 </body>
 </html>
