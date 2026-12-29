@@ -1,1 +1,7 @@
-{"apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk", "notes": "Call screen fix: band screen par call screen roshan khulegi, full-screen ijazat har app open par mangegi jab tak ON na ho, notification par Receive/Reject button bhi. App v3.4. Baqi sab waisa hi.", "versionCode": 25, "versionName": "3.4", "frontend": "33u"}
+{
+  "apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk",
+  "notes": "Call receive fix: offer sirf aik taraf se, Receive par call judegi. App v3.4 waisa hi.",
+  "versionCode": 25,
+  "versionName": "3.4",
+  "frontend": "33w"
+}

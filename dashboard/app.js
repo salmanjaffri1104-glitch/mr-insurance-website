@@ -357,6 +357,7 @@
       var changedConvs = d.conversations || d.messages || [];
       var hadNew = checkNewIncoming(changedConvs);
       var convs = full ? changedConvs : mergeConversations(changedConvs);
+      if (full && !convs.length && state.conversations.length) convs = state.conversations;
       if (full) lastFullInboxAt = Date.now();
       noteMaxMsgId(changedConvs);
       if (d.maxId && Number(d.maxId) > lastMaxMsgId) lastMaxMsgId = Number(d.maxId);
@@ -857,6 +858,16 @@
     if (state.conversations.length && state.tab === 'inbox') renderInbox();
     var d = await api('/api/wa-messages');
     var convs = d.conversations || d.messages || [];
+    // v33v: mobile par inbox khali na ho — server se khali jawab aaye
+    // aur purani list maujood ho to purani hi rakho, peeche dobara
+    // koshish hogi (poll). Data server par mehfooz hai.
+    if (!convs.length && state.conversations.length) {
+      var cached = cacheLoad('conversations');
+      if (cached && cached.length) { state.conversations = cached; state.messages = cached; }
+      if (state.tab === 'inbox') renderInbox();
+      setTimeout(function () { pollInbox(); }, 3000);
+      return;
+    }
     var sig = convsSignature(convs);
     var changed = sig !== lastConvSig;
     lastConvSig = sig;

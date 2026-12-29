@@ -1362,6 +1362,12 @@ html{scrollbar-gutter:stable}
     d.querySelector('.mi-avatar').style.display = hasVideo ? 'none' : 'flex';
   }
 
+  // v33w receive fix: offer sirf aik taraf se jaye. Pehle dono
+  // taraf se offer ja raha tha (glare) — Receive dabane par bhi
+  // call judti nahi thi. Usool: jis ka peerKey chhota, wohi
+  // offer karega (admin/am < sr-N), doosra sirf jawab dega.
+  function shouldOffer(peerKey) { return !!call.me && call.me < peerKey; }
+
   function sendSignal(to, kind, payload) {
     return api('/api/call-signal', { method: 'POST', body: { room: call.room, to: to, kind: kind, payload: payload } });
   }
@@ -1369,7 +1375,8 @@ html{scrollbar-gutter:stable}
   function makePeer(peerKey, peerName, iOffer) {
     if (call.peers[peerKey]) return call.peers[peerKey];
     var pc = new RTCPeerConnection(ICE);
-    var entry = { pc: pc, name: peerName, pendingIce: [], remoteSet: false };
+    var entry = { pc: pc, name: peerName, pendingIce: (call.orphanIce[peerKey] || []), remoteSet: false };
+    delete call.orphanIce[peerKey];
     call.peers[peerKey] = entry;
     tile(peerKey, peerName, false);
     call.stream.getTracks().forEach(function (t) { pc.addTrack(t, call.stream); });
@@ -1418,10 +1425,18 @@ html{scrollbar-gutter:stable}
   function handleSignal(sig) {
     if (!call) return;
     var from = sig.from;
-    if (sig.kind === 'bye') { dropPeer(from); return; }
+    if (sig.kind === 'bye') { dropPeer(from); delete call.knownPeers[from]; return; }
     if (sig.kind === 'offer') {
       var entry = makePeer(from, sig.payload.name || from, false);
-      entry.pc.setRemoteDescription({ type: 'offer', sdp: sig.payload.sdp }).then(function () {
+      var pre = Promise.resolve();
+      if (entry.pc.signalingState === 'have-local-offer') {
+        // Glare ho jaye to jo offerer nahi hai woh peeche hate.
+        if (shouldOffer(from)) return;
+        pre = entry.pc.setLocalDescription({ type: 'rollback' }).catch(function () {});
+      }
+      pre.then(function () {
+        return entry.pc.setRemoteDescription({ type: 'offer', sdp: sig.payload.sdp });
+      }).then(function () {
         entry.remoteSet = true;
         entry.pendingIce.forEach(function (c) { entry.pc.addIceCandidate(c).catch(function () {}); });
         entry.pendingIce = [];
@@ -1441,7 +1456,10 @@ html{scrollbar-gutter:stable}
       }).catch(function () {});
     } else if (sig.kind === 'ice') {
       var e3 = call.peers[from];
-      if (!e3) return;
+      if (!e3) { // peer abhi bana nahi: ICE phenko mat, sambhalo
+        (call.orphanIce[from] = call.orphanIce[from] || []).push(sig.payload);
+        return;
+      }
       if (e3.remoteSet) e3.pc.addIceCandidate(sig.payload).catch(function () {});
       else e3.pendingIce.push(sig.payload);
     }
@@ -1462,9 +1480,9 @@ html{scrollbar-gutter:stable}
         // Naya peer: jo pehle se room mein tha wo offer karega —
         // newcomer sirf jawab deta hai, glare nahi hota. Pehchan:
         // main jis waqt aaya, us ke baad aane walon ko offer.
-        if (!call.peers[p.peerKey] && p.lastSeen > call.joinedAt - 12000 && call.knownPeers[p.peerKey] !== true) {
+        if (!call.peers[p.peerKey] && call.knownPeers[p.peerKey] !== true) {
           call.knownPeers[p.peerKey] = true;
-          if (call.seenFirstPoll) makePeer(p.peerKey, p.name, true);
+          if (shouldOffer(p.peerKey)) makePeer(p.peerKey, p.name, true);
         }
       });
       call.seenFirstPoll = true;
@@ -1474,11 +1492,19 @@ html{scrollbar-gutter:stable}
   function startCall(room, type, title, ring) {
     if (call) { toast('Pehle wali call band karein.'); return; }
     var wantVideo = type !== 'voice';
+    var audioOpt = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      audio: audioOpt,
       video: wantVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false
+    }).catch(function (err) {
+      // Camera na mile (ijazat/busy) to call receive phir bhi ho:
+      // sirf awaz par jud jao.
+      if (!wantVideo) throw err;
+      wantVideo = false;
+      toast('Camera nahi mila — sirf awaz par call jud rahi hai.');
+      return navigator.mediaDevices.getUserMedia({ audio: audioOpt, video: false });
     }).then(function (stream) {
-      call = { room: room, type: type, stream: stream, peers: {}, knownPeers: {},
+      call = { room: room, type: type, stream: stream, peers: {}, knownPeers: {}, orphanIce: {},
                lastSignal: 0, me: '', myName: '', joinedAt: Date.now(), seenFirstPoll: false, timers: [] };
       headEl.textContent = title;
       subEl.textContent = room === 'training' ? 'Meeting chal rahi hai — jo SR aayega, jud jayega' : 'Call lag rahi hai…';
@@ -1491,11 +1517,18 @@ html{scrollbar-gutter:stable}
         call.me = d.me; call.myName = d.name || 'Ali Salman';
         tile('local', call.myName, true);
         setTileStream('local', stream);
-        // Room mein pehle se maujood logon ko main offer karunga.
+        // v33w: pichli call ke purane signals (offer/bye) replay
+        // na hon — join se pehle ke signals chhod do.
+        return api('/api/call-signal?room=' + encodeURIComponent(room) + '&after=0');
+      }).then(function (d) {
+        (d.signals || []).forEach(function (sig) { if (sig.id > call.lastSignal) call.lastSignal = sig.id; });
         return api('/api/call-presence?room=' + encodeURIComponent(room));
       }).then(function (d) {
         (d.peers || []).forEach(function (p) {
-          if (p.peerKey !== call.me) { call.knownPeers[p.peerKey] = true; makePeer(p.peerKey, p.name, true); }
+          if (p.peerKey !== call.me) {
+            call.knownPeers[p.peerKey] = true;
+            if (shouldOffer(p.peerKey)) makePeer(p.peerKey, p.name, true);
+          }
         });
         call.seenFirstPoll = true;
         call.timers.push(setInterval(pollLoop, 1500));
@@ -2166,6 +2199,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33s"></script>
+<script src="app.js?v=33w"></script>
 </body>
 </html>
