@@ -1224,7 +1224,16 @@ html{scrollbar-gutter:stable}
           method: 'POST', keepalive: true,
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
           body: JSON.stringify({ srName: a.getAttribute('data-call-sr'), type: a.getAttribute('data-call-type') })
-        }).catch(function () {});
+        }).then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (d) {
+            var t = document.getElementById('toast');
+            if (!t) return;
+            var n = (d.fcmSent || 0) + (d.webSent || 0);
+            t.textContent = n > 0 ? 'Ghanti bhej di hai (' + n + ' device)' :
+              'Ghanti nahi gayi — SR ko app khol kar login karwayein';
+            t.hidden = false;
+            setTimeout(function () { t.hidden = true; }, 6000);
+          }).catch(function () {});
       } catch (e) {}
     });
   });
@@ -1234,6 +1243,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33f"></script>
+<script src="app.js?v=33g"></script>
 </body>
 </html>
