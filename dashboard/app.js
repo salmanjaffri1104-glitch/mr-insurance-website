@@ -770,7 +770,7 @@
     var cachedConvs = cacheLoad('conversations');
     if (cachedDash && cachedClients) {
       state.dashboard = cachedDash;
-      state.me = cachedDash.me || state.me;
+      state.me = cachedDash.me || state.me; window.__miMe = state.me;
       state.srs = cachedDash.srs || [];
       state.clients = cachedClients;
       if (cachedConvs) { state.conversations = cachedConvs; state.messages = cachedConvs; }
@@ -3413,6 +3413,7 @@
         // Who logged in? Admin (Ali) or one SR — the role decides the view.
         state.me = { role: data.role || 'admin', srId: data.srId || null,
           srName: data.srName || OWNER_NAME, srPhone: data.srPhone || OWNER_PHONE };
+        window.__miMe = state.me;
         err.hidden = true;
         showApp();
         await loadAll();
