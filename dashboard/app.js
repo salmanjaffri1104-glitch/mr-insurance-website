@@ -2296,7 +2296,7 @@
     if (token) headers['Authorization'] = 'Bearer ' + token;
     // Voice/file send dono route par (26 Dec 2026): pehla route
     // 405 de to doosra lazmi try ho, warna voice ruk jata hai.
-    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, true, 30000); // voice/file upload ko 30 second (28 Dec 2026: 8 second par voice ruk jata tha)
+    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, true, 60000); // voice/file upload ko 30 second (28 Dec 2026: 8 second par voice ruk jata tha)
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -2950,11 +2950,22 @@
       blob = ogg; type = 'audio/ogg';
     }
     try {
-      var fd = new FormData();
-      fd.append('to', to);
-      fd.append('caption', '');
-      fd.append('file', blob, 'voice-message.' + recordExt(type));
-      await apiForm('/api/wa-reply-media', fd);
+      var voiceErr = null, voiceOk = false;
+      for (var va = 0; va < 3 && !voiceOk; va++) {
+        try {
+          var fd = new FormData();
+          fd.append('to', to);
+          fd.append('caption', '');
+          fd.append('file', blob, 'voice-message.' + recordExt(type));
+          await apiForm('/api/wa-reply-media', fd);
+          voiceOk = true;
+        } catch (ve) {
+          voiceErr = ve;
+          if (ve.message === 'unauthorized' || !/Network masla|Request failed \(5/.test(ve.message || '')) break;
+          await sleepMs(1500 * (va + 1));
+        }
+      }
+      if (!voiceOk) throw voiceErr || new Error('Voice nahi gayi. Dobara koshish karein.');
       markOptimisticSent(temp);
       state.inboxScrollBottom = true;
       refreshOpenThread().then(function (changed) {

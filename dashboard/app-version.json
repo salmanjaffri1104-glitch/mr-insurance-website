@@ -3,5 +3,5 @@
   "notes": "Lock screen call fix: call screen lock ke oopar bina code khulegi, Receive par bhi code nahi mangega. Inbox scope fix (v34b) bhi shamil. App v3.7.",
   "versionCode": 28,
   "versionName": "3.7",
-  "frontend": "34c"
+  "frontend": "34d"
 }
