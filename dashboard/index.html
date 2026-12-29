@@ -1057,8 +1057,9 @@ html{scrollbar-gutter:stable}
     </div>
     <div class="header-actions">
       <button id="push-btn" class="btn btn-ghost" type="button" hidden>Notification ON karein</button>
-      <a id="training-btn" class="btn btn-ghost" href="https://meet.ffmuc.net/mr-insurance-training-ali-salman#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" target="_blank" rel="noopener" style="text-decoration:none">Training</a>
+      <button id="training-btn" class="btn btn-ghost" type="button">Training</button>
       <button id="sr-call-btn" class="btn btn-ghost" type="button">SR Call</button>
+      <button id="sr-chat-btn" class="btn btn-ghost" type="button" style="position:relative">Chat<span id="sr-chat-badge" hidden style="position:absolute;top:-6px;right:-6px;background:#d93025;color:#fff;border-radius:999px;min-width:20px;height:20px;line-height:20px;font-size:12px;font-weight:700;padding:0 5px;text-align:center"></span></button>
       <button id="install-btn" class="btn btn-ghost" type="button">App install karein</button>
       <div class="header-logout"><button id="logout-btn" class="btn btn-ghost" type="button">Logout</button></div>
     </div>
@@ -1159,77 +1160,134 @@ html{scrollbar-gutter:stable}
   <div class="modal-card" style="position:relative">
     <button type="button" onclick="document.getElementById('sr-call-modal').hidden=true" style="position:absolute;top:8px;right:12px;background:none;border:none;font-size:24px;cursor:pointer;color:#333;line-height:1">✕</button>
     <h2>SR Call</h2>
-    <p class="muted" style="margin-bottom:6px">Jis SR se baat karni hai, us ke Video ya Voice button dabayein. Button dabate hi SR ke phone par ghanti/notification jayegi: Ali Salman ki call hai.</p>
-      <div class="sr-call-row">
+    <p class="muted" style="margin-bottom:6px">Video ya Voice button dabayein — call dashboard ke andar hi lagegi, koi bahir link nahi. Doosri taraf ghanti bajegi.</p>
+      <div class="sr-call-row" data-sr-row>
         <span class="sr-call-name">Mahtab</span>
-        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-mahtab#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" data-call-sr="mahtab" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
-        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-mahtab#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22&config.startWithVideoMuted=true" data-call-sr="mahtab" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none;background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</a>
+        <button type="button" class="btn btn-primary btn-small" data-call-sr="mahtab" data-call-type="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-sr="mahtab" data-call-type="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
-      <div class="sr-call-row">
+      <div class="sr-call-row" data-sr-row>
         <span class="sr-call-name">Samreen</span>
-        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-samreen#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" data-call-sr="samreen" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
-        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-samreen#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22&config.startWithVideoMuted=true" data-call-sr="samreen" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none;background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</a>
+        <button type="button" class="btn btn-primary btn-small" data-call-sr="samreen" data-call-type="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-sr="samreen" data-call-type="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
-      <div class="sr-call-row">
+      <div class="sr-call-row" data-sr-row>
         <span class="sr-call-name">Imran</span>
-        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-imran#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" data-call-sr="imran" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
-        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-imran#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22&config.startWithVideoMuted=true" data-call-sr="imran" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none;background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</a>
+        <button type="button" class="btn btn-primary btn-small" data-call-sr="imran" data-call-type="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-sr="imran" data-call-type="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
-      <div class="sr-call-row">
+      <div class="sr-call-row" data-sr-row>
         <span class="sr-call-name">Mehvish</span>
-        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-mehvish#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" data-call-sr="mehvish" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
-        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-mehvish#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22&config.startWithVideoMuted=true" data-call-sr="mehvish" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none;background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</a>
+        <button type="button" class="btn btn-primary btn-small" data-call-sr="mehvish" data-call-type="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-sr="mehvish" data-call-type="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
-      <div class="sr-call-row">
+      <div class="sr-call-row" data-sr-row>
         <span class="sr-call-name">Bilawal</span>
-        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-bilawal#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" data-call-sr="bilawal" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
-        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-bilawal#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22&config.startWithVideoMuted=true" data-call-sr="bilawal" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none;background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</a>
+        <button type="button" class="btn btn-primary btn-small" data-call-sr="bilawal" data-call-type="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-sr="bilawal" data-call-type="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
-      <div class="sr-call-row">
+      <div class="sr-call-row" data-sr-row>
         <span class="sr-call-name">Irtiza</span>
-        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-irtiza#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" data-call-sr="irtiza" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
-        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-irtiza#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22&config.startWithVideoMuted=true" data-call-sr="irtiza" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none;background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</a>
+        <button type="button" class="btn btn-primary btn-small" data-call-sr="irtiza" data-call-type="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-sr="irtiza" data-call-type="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
-      <div class="sr-call-row">
+      <div class="sr-call-row" data-sr-row>
         <span class="sr-call-name">Murtaza</span>
-        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-murtaza#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" data-call-sr="murtaza" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
-        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-murtaza#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22&config.startWithVideoMuted=true" data-call-sr="murtaza" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none;background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</a>
+        <button type="button" class="btn btn-primary btn-small" data-call-sr="murtaza" data-call-type="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-sr="murtaza" data-call-type="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
-      <div class="sr-call-row">
+      <div class="sr-call-row" data-sr-row>
         <span class="sr-call-name">Shafeeq</span>
-        <a class="btn btn-primary btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-shafeeq#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22" data-call-sr="shafeeq" data-call-type="video" target="_blank" rel="noopener" style="text-decoration:none">Video</a>
-        <a class="btn btn-ghost btn-small" href="https://meet.ffmuc.net/mr-insurance-ali-shafeeq#config.prejoinConfig.enabled=false&userInfo.displayName=%22Ali%20Salman%22&config.startWithVideoMuted=true" data-call-sr="shafeeq" data-call-type="voice" target="_blank" rel="noopener" style="text-decoration:none;background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</a>
+        <button type="button" class="btn btn-primary btn-small" data-call-sr="shafeeq" data-call-type="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-sr="shafeeq" data-call-type="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
+      </div>
+      <div class="sr-call-row" id="sr-call-ali-row" style="display:none">
+        <span class="sr-call-name">Ali Salman (Sir)</span>
+        <button type="button" class="btn btn-primary btn-small" data-call-ali="video">Video</button>
+        <button type="button" class="btn btn-ghost btn-small" data-call-ali="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" id="sr-call-close">Band Karein</button>
     </div>
   </div>
 </div>
+<!-- ============ APNA CALL + MEETING (v33n) ============
+     Koi bahir link nahi: WebRTC voice/video dashboard ke andar,
+     signaling apne worker se, STUN free. Training = sab SR mesh,
+     SR Call = Ali<->SR. Screen share, naam automatic. -->
+<style>
+#mi-call-screen{position:fixed;inset:0;background:#0b141a;z-index:9999;display:flex;flex-direction:column;color:#fff}
+#mi-call-screen[hidden]{display:none}
+#mi-call-grid{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;padding:10px;overflow:auto;align-content:center}
+.mi-tile{position:relative;background:#1f2c34;border-radius:14px;overflow:hidden;min-height:200px;display:flex;align-items:center;justify-content:center}
+.mi-tile video{width:100%;height:100%;object-fit:cover;max-height:70vh}
+.mi-tile .mi-name{position:absolute;left:10px;bottom:8px;background:rgba(0,0,0,.55);padding:3px 10px;border-radius:999px;font-size:14px}
+.mi-tile .mi-avatar{width:96px;height:96px;border-radius:50%;background:#0b6e4f;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700}
+#mi-call-head{text-align:center;padding:14px 10px 2px;font-size:20px;font-weight:700}
+#mi-call-sub{text-align:center;color:#aebac1;padding-bottom:6px;font-size:15px}
+#mi-call-bar{display:flex;justify-content:center;gap:18px;padding:16px 10px 26px}
+.mi-round{width:64px;height:64px;border-radius:50%;border:none;font-size:26px;cursor:pointer;color:#fff;background:#2a3942}
+.mi-round.off{background:#d93025}
+.mi-round.end{background:#d93025;transform:rotate(135deg)}
+#mi-incoming{position:fixed;inset:0;background:#0b3d2e;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px}
+#mi-incoming[hidden]{display:none}
+#mi-incoming .mi-avatar{width:120px;height:120px;border-radius:50%;background:#0b6e4f;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;margin-bottom:18px}
+#mi-incoming h2{margin:0 0 6px;font-size:28px}
+#mi-incoming p{color:#cfe8dc;margin:0 0 40px;font-size:17px}
+.mi-inc-btns{display:flex;gap:64px}
+.mi-inc{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:15px}
+.mi-inc button{width:76px;height:76px;border-radius:50%;border:none;font-size:34px;cursor:pointer;color:#fff}
+.mi-inc .recv{background:#25d366}
+.mi-inc .rej{background:#d93025;transform:rotate(135deg)}
+</style>
+<div id="mi-call-screen" hidden>
+  <div id="mi-call-head"></div>
+  <div id="mi-call-sub"></div>
+  <div id="mi-call-grid"></div>
+  <div id="mi-call-bar">
+    <button type="button" class="mi-round" id="mi-btn-mic" title="Mic band/chalu">🎤</button>
+    <button type="button" class="mi-round" id="mi-btn-cam" title="Camera band/chalu">📷</button>
+    <button type="button" class="mi-round" id="mi-btn-share" title="Screen share">🖥️</button>
+    <button type="button" class="mi-round end" id="mi-btn-end" title="Call band">📞</button>
+  </div>
+</div>
+<div id="mi-incoming" hidden>
+  <div class="mi-avatar" id="mi-inc-avatar">AS</div>
+  <h2 id="mi-inc-name">Ali Salman ki call hai</h2>
+  <p id="mi-inc-type">Video call</p>
+  <div class="mi-inc-btns">
+    <div class="mi-inc"><button type="button" class="rej" id="mi-inc-reject">📞</button><span>Reject</span></div>
+    <div class="mi-inc"><button type="button" class="recv" id="mi-inc-receive">📞</button><span>Receive</span></div>
+  </div>
+</div>
 <script>
 (function () {
-  var btn = document.getElementById('sr-call-btn');
-  var modal = document.getElementById('sr-call-modal');
-  var close = document.getElementById('sr-call-close');
-  if (!btn || !modal) return;
-  // Naam automatic: admin = Ali Salman, SR = us ka apna naam.
-  // Join meeting (naam likhne) wala page prejoin band se nahi aata.
-  function fixNames() {
-    var me = window.__miMe || {};
-    var name = (me.role === 'sr' && me.srName) ? me.srName : 'Ali Salman';
-    var enc = '%22' + encodeURIComponent(name) + '%22';
-    document.querySelectorAll('a[href*="meet.ffmuc.net"]').forEach(function (a) {
-      a.href = a.href.replace(/userInfo\.displayName=[^&]*/,
-        'userInfo.displayName=' + enc);
-    });
+  var API = 'https://api.mrinsurance.pk';
+  var ICE = { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' }
+  ]};
+  function token() { return localStorage.getItem('mi-dashboard-token') || ''; }
+  function api(path, opts) {
+    opts = opts || {};
+    return fetch(API + path, {
+      method: opts.method || 'GET',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
   }
-  btn.addEventListener('click', function () { fixNames(); modal.hidden = false; });
-  var train = document.getElementById('training-btn');
-  if (train) train.addEventListener('click', fixNames);
-  if (close) close.addEventListener('click', function () { modal.hidden = true; });
-  modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
-  // Ringing tone (v33j): Ali SR Call dabaye to 'too too' tone sunai
-  // de jab tak call room khule — room tab khulte hi (window blur /
-  // tab chhupte hi) tone band, hifazat ke tor par 45 second baad bhi.
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg; t.hidden = false;
+    setTimeout(function () { t.hidden = true; }, 6000);
+  }
+  function initials(name) {
+    return String(name || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
+  }
+
+  /* ---------- too-too ringing tone (caller ko) ---------- */
   var ringCtx = null, ringTimer = null, ringStop = null;
   function beep(at, dur) {
     var o = ringCtx.createOscillator(), g = ringCtx.createGain();
@@ -1241,53 +1299,779 @@ html{scrollbar-gutter:stable}
     o.connect(g); g.connect(ringCtx.destination);
     o.start(at); o.stop(at + dur + 0.05);
   }
-  function ringCycle() {
-    if (!ringCtx) return;
-    var t = ringCtx.currentTime + 0.05;
-    beep(t, 0.4); beep(t + 0.6, 0.4); // too too
+  function startRing() {
+    stopRing();
+    try {
+      ringCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ringCtx.state === 'suspended') ringCtx.resume();
+      var cycle = function () { if (ringCtx) { var t = ringCtx.currentTime + 0.05; beep(t, 0.4); beep(t + 0.6, 0.4); } };
+      cycle(); ringTimer = setInterval(cycle, 3000);
+      ringStop = setTimeout(stopRing, 60000);
+    } catch (e) {}
   }
   function stopRing() {
     if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
     if (ringStop) { clearTimeout(ringStop); ringStop = null; }
     if (ringCtx) { try { ringCtx.close(); } catch (e) {} ringCtx = null; }
   }
-  function startRing() {
-    stopRing();
-    try {
-      ringCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (ringCtx.state === 'suspended') ringCtx.resume();
-      ringCycle();
-      ringTimer = setInterval(ringCycle, 3000);
-      ringStop = setTimeout(stopRing, 45000);
-    } catch (e) {}
-  }
-  window.addEventListener('blur', stopRing);
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) stopRing();
-  });
-  // Call ghanti (29 Dec 2026): Video/Voice dabane par SR ko push
-  // notification jaye 'Ali Salman ki call hai' room link ke saath.
-  modal.querySelectorAll('[data-call-sr]').forEach(function (a) {
-    a.addEventListener('click', function () {
-      startRing();
+
+  /* ---------- incoming ghanti awaz (dashboard khula ho) ---------- */
+  var ghantiTimer = null;
+  function startGhanti(text) {
+    stopGhanti();
+    var bol = function () {
       try {
-        var token = localStorage.getItem('mi-dashboard-token') || '';
-        fetch('https://api.mrinsurance.pk/api/call-alert', {
-          method: 'POST', keepalive: true,
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ srName: a.getAttribute('data-call-sr'), type: a.getAttribute('data-call-type') })
-        }).then(function (r) { return r.json().catch(function () { return {}; }); })
-          .then(function (d) {
-            var t = document.getElementById('toast');
-            if (!t) return;
-            var n = (d.fcmSent || 0) + (d.webSent || 0);
-            t.textContent = n > 0 ? 'Ghanti bhej di hai (' + n + ' device)' :
-              'Ghanti nahi gayi — SR ko app khol kar login karwayein';
-            t.hidden = false;
-            setTimeout(function () { t.hidden = true; }, 6000);
-          }).catch(function () {});
+        var u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.72; u.lang = 'ur-PK';
+        speechSynthesis.speak(u);
       } catch (e) {}
+    };
+    bol(); ghantiTimer = setInterval(bol, 4500);
+  }
+  function stopGhanti() {
+    if (ghantiTimer) { clearInterval(ghantiTimer); ghantiTimer = null; }
+    try { speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  /* ---------- call state ---------- */
+  var call = null; // {room, type, title, me, myName, stream, peers:{}, lastSignal, timers:[]}
+  var screenEl = document.getElementById('mi-call-screen');
+  var gridEl = document.getElementById('mi-call-grid');
+  var headEl = document.getElementById('mi-call-head');
+  var subEl = document.getElementById('mi-call-sub');
+
+  function tile(key, name, isLocal) {
+    var d = document.createElement('div');
+    d.className = 'mi-tile'; d.id = 'mi-tile-' + key;
+    d.innerHTML = '<div class="mi-avatar">' + initials(name) + '</div>' +
+      '<video autoplay playsinline' + (isLocal ? ' muted' : '') + ' hidden></video>' +
+      '<span class="mi-name"></span>';
+    d.querySelector('.mi-name').textContent = name + (isLocal ? ' (aap)' : '');
+    gridEl.appendChild(d);
+    return d;
+  }
+  function setTileStream(key, stream) {
+    var d = document.getElementById('mi-tile-' + key);
+    if (!d) return;
+    var v = d.querySelector('video');
+    v.srcObject = stream;
+    var hasVideo = stream.getVideoTracks().some(function (t) { return t.enabled && t.readyState === 'live'; });
+    v.hidden = !hasVideo;
+    d.querySelector('.mi-avatar').style.display = hasVideo ? 'none' : 'flex';
+  }
+
+  function sendSignal(to, kind, payload) {
+    return api('/api/call-signal', { method: 'POST', body: { room: call.room, to: to, kind: kind, payload: payload } });
+  }
+
+  function makePeer(peerKey, peerName, iOffer) {
+    if (call.peers[peerKey]) return call.peers[peerKey];
+    var pc = new RTCPeerConnection(ICE);
+    var entry = { pc: pc, name: peerName, pendingIce: [], remoteSet: false };
+    call.peers[peerKey] = entry;
+    tile(peerKey, peerName, false);
+    call.stream.getTracks().forEach(function (t) { pc.addTrack(t, call.stream); });
+    // Quality: video bitrate upar rakho, awaz saaf.
+    pc.getSenders().forEach(function (s) {
+      if (s.track && s.track.kind === 'video') {
+        var p = s.getParameters();
+        p.encodings = [{ maxBitrate: 1500000, maxFramerate: 30 }];
+        p.degradationPreference = 'maintain-resolution';
+        s.setParameters(p).catch(function () {});
+      }
     });
+    pc.onicecandidate = function (e) {
+      if (e.candidate) sendSignal(peerKey, 'ice', e.candidate.toJSON());
+    };
+    pc.ontrack = function (e) {
+      if (e.streams && e.streams[0]) setTileStream(peerKey, e.streams[0]);
+    };
+    pc.onconnectionstatechange = function () {
+      if (['failed', 'closed', 'disconnected'].indexOf(pc.connectionState) >= 0 && call) {
+        // Thodi dair intezar, phir tile hatao agar wapas na jude.
+        setTimeout(function () {
+          if (call && call.peers[peerKey] && pc.connectionState !== 'connected') dropPeer(peerKey);
+        }, 8000);
+      }
+      if (pc.connectionState === 'connected') { stopRing(); subEl.textContent = 'Call jud gayi hai'; }
+    };
+    if (iOffer) {
+      pc.createOffer().then(function (offer) {
+        return pc.setLocalDescription(offer).then(function () {
+          return sendSignal(peerKey, 'offer', { sdp: pc.localDescription.sdp, type: pc.localDescription.type, name: call.myName });
+        });
+      }).catch(function () {});
+    }
+    return entry;
+  }
+  function dropPeer(peerKey) {
+    var entry = call && call.peers[peerKey];
+    if (!entry) return;
+    try { entry.pc.close(); } catch (e) {}
+    delete call.peers[peerKey];
+    var d = document.getElementById('mi-tile-' + peerKey);
+    if (d) d.remove();
+  }
+
+  function handleSignal(sig) {
+    if (!call) return;
+    var from = sig.from;
+    if (sig.kind === 'bye') { dropPeer(from); return; }
+    if (sig.kind === 'offer') {
+      var entry = makePeer(from, sig.payload.name || from, false);
+      entry.pc.setRemoteDescription({ type: 'offer', sdp: sig.payload.sdp }).then(function () {
+        entry.remoteSet = true;
+        entry.pendingIce.forEach(function (c) { entry.pc.addIceCandidate(c).catch(function () {}); });
+        entry.pendingIce = [];
+        return entry.pc.createAnswer();
+      }).then(function (ans) {
+        return entry.pc.setLocalDescription(ans);
+      }).then(function () {
+        return sendSignal(from, 'answer', { sdp: entry.pc.localDescription.sdp, type: entry.pc.localDescription.type, name: call.myName });
+      }).catch(function () {});
+    } else if (sig.kind === 'answer') {
+      var e2 = call.peers[from];
+      if (!e2) return;
+      e2.pc.setRemoteDescription({ type: 'answer', sdp: sig.payload.sdp }).then(function () {
+        e2.remoteSet = true;
+        e2.pendingIce.forEach(function (c) { e2.pc.addIceCandidate(c).catch(function () {}); });
+        e2.pendingIce = [];
+      }).catch(function () {});
+    } else if (sig.kind === 'ice') {
+      var e3 = call.peers[from];
+      if (!e3) return;
+      if (e3.remoteSet) e3.pc.addIceCandidate(sig.payload).catch(function () {});
+      else e3.pendingIce.push(sig.payload);
+    }
+  }
+
+  function pollLoop() {
+    if (!call) return;
+    api('/api/call-signal?room=' + encodeURIComponent(call.room) + '&after=' + call.lastSignal).then(function (d) {
+      (d.signals || []).forEach(function (sig) {
+        if (sig.id > call.lastSignal) call.lastSignal = sig.id;
+        handleSignal(sig);
+      });
+    }).catch(function () {});
+    api('/api/call-presence?room=' + encodeURIComponent(call.room)).then(function (d) {
+      if (!call) return;
+      (d.peers || []).forEach(function (p) {
+        if (p.peerKey === call.me) return;
+        // Naya peer: jo pehle se room mein tha wo offer karega —
+        // newcomer sirf jawab deta hai, glare nahi hota. Pehchan:
+        // main jis waqt aaya, us ke baad aane walon ko offer.
+        if (!call.peers[p.peerKey] && p.lastSeen > call.joinedAt - 12000 && call.knownPeers[p.peerKey] !== true) {
+          call.knownPeers[p.peerKey] = true;
+          if (call.seenFirstPoll) makePeer(p.peerKey, p.name, true);
+        }
+      });
+      call.seenFirstPoll = true;
+    }).catch(function () {});
+  }
+
+  function startCall(room, type, title, ring) {
+    if (call) { toast('Pehle wali call band karein.'); return; }
+    var wantVideo = type !== 'voice';
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: wantVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false
+    }).then(function (stream) {
+      call = { room: room, type: type, stream: stream, peers: {}, knownPeers: {},
+               lastSignal: 0, me: '', myName: '', joinedAt: Date.now(), seenFirstPoll: false, timers: [] };
+      headEl.textContent = title;
+      subEl.textContent = room === 'training' ? 'Meeting chal rahi hai — jo SR aayega, jud jayega' : 'Call lag rahi hai…';
+      gridEl.innerHTML = '';
+      screenEl.hidden = false;
+      document.getElementById('mi-btn-cam').classList.toggle('off', !wantVideo);
+      document.getElementById('mi-btn-mic').classList.remove('off');
+      if (ring) startRing();
+      return api('/api/call-presence', { method: 'POST', body: { room: room } }).then(function (d) {
+        call.me = d.me; call.myName = d.name || 'Ali Salman';
+        tile('local', call.myName, true);
+        setTileStream('local', stream);
+        // Room mein pehle se maujood logon ko main offer karunga.
+        return api('/api/call-presence?room=' + encodeURIComponent(room));
+      }).then(function (d) {
+        (d.peers || []).forEach(function (p) {
+          if (p.peerKey !== call.me) { call.knownPeers[p.peerKey] = true; makePeer(p.peerKey, p.name, true); }
+        });
+        call.seenFirstPoll = true;
+        call.timers.push(setInterval(pollLoop, 1500));
+        call.timers.push(setInterval(function () {
+          if (call) api('/api/call-presence', { method: 'POST', body: { room: call.room } });
+        }, 4000));
+        pollLoop();
+      });
+    }).catch(function (err) {
+      toast('Camera/mic ki ijazat nahi mili — browser mein Allow karein.');
+      call = null;
+    });
+  }
+
+  function endCall(notify) {
+    if (!call) return;
+    var room = call.room;
+    Object.keys(call.peers).forEach(function (k) {
+      if (notify) sendSignal(k, 'bye', {});
+      try { call.peers[k].pc.close(); } catch (e) {}
+    });
+    call.timers.forEach(clearInterval);
+    call.stream.getTracks().forEach(function (t) { t.stop(); });
+    if (call.shareStream) call.shareStream.getTracks().forEach(function (t) { t.stop(); });
+    api('/api/call-presence', { method: 'POST', body: { room: room, leave: true } });
+    call = null;
+    screenEl.hidden = true;
+    stopRing();
+  }
+
+  document.getElementById('mi-btn-end').addEventListener('click', function () { endCall(true); });
+  document.getElementById('mi-btn-mic').addEventListener('click', function () {
+    if (!call) return;
+    var t = call.stream.getAudioTracks()[0];
+    if (t) { t.enabled = !t.enabled; this.classList.toggle('off', !t.enabled); }
+  });
+  document.getElementById('mi-btn-cam').addEventListener('click', function () {
+    if (!call) return;
+    var t = call.stream.getVideoTracks()[0];
+    if (!t) { toast('Voice call mein camera nahi hai.'); return; }
+    t.enabled = !t.enabled;
+    this.classList.toggle('off', !t.enabled);
+    setTileStream('local', call.stream);
+  });
+  document.getElementById('mi-btn-share').addEventListener('click', function () {
+    if (!call) return;
+    if (call.shareStream) { stopShare(); return; }
+    if (!navigator.mediaDevices.getDisplayMedia) { toast('Is device par screen share nahi chalta.'); return; }
+    navigator.mediaDevices.getDisplayMedia({ video: true }).then(function (share) {
+      call.shareStream = share;
+      var track = share.getVideoTracks()[0];
+      Object.keys(call.peers).forEach(function (k) {
+        var sender = call.peers[k].pc.getSenders().filter(function (s) { return s.track && s.track.kind === 'video'; })[0];
+        if (sender) sender.replaceTrack(track);
+        else call.peers[k].pc.addTrack(track, share);
+      });
+      setTileStream('local', share);
+      track.onended = stopShare;
+      toast('Screen share chal raha hai.');
+    }).catch(function () {});
+  });
+  function stopShare() {
+    if (!call || !call.shareStream) return;
+    call.shareStream.getTracks().forEach(function (t) { t.stop(); });
+    call.shareStream = null;
+    var cam = call.stream.getVideoTracks()[0];
+    Object.keys(call.peers).forEach(function (k) {
+      var sender = call.peers[k].pc.getSenders().filter(function (s) { return s.track && s.track.kind === 'video'; })[0];
+      if (sender && cam) sender.replaceTrack(cam);
+    });
+    setTileStream('local', call.stream);
+  }
+
+  /* ---------- Training + SR Call buttons ---------- */
+  var train = document.getElementById('training-btn');
+  if (train) train.addEventListener('click', function () {
+    startCall('training', 'video', 'Training Meeting', false);
+  });
+  var modal = document.getElementById('sr-call-modal');
+  var btn = document.getElementById('sr-call-btn');
+  var close = document.getElementById('sr-call-close');
+  if (btn && modal) btn.addEventListener('click', function () {
+    var me = window.__miMe || {};
+    var isSr = me.role === 'sr';
+    modal.querySelectorAll('.sr-call-row[data-sr-row]').forEach(function (r) { r.style.display = isSr ? 'none' : 'flex'; });
+    var aliRow = document.getElementById('sr-call-ali-row');
+    if (aliRow) aliRow.style.display = isSr ? 'flex' : 'none';
+    modal.hidden = false;
+  });
+  if (close && modal) close.addEventListener('click', function () { modal.hidden = true; });
+  if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
+
+  if (modal) modal.querySelectorAll('[data-call-sr]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var srName = b.getAttribute('data-call-sr');
+      var type = b.getAttribute('data-call-type');
+      modal.hidden = true;
+      api('/api/call-alert', { method: 'POST', body: { srName: srName, type: type } }).then(function (d) {
+        if (!d.room) { toast('Call nahi lagi — dobara koshish karein.'); return; }
+        var n = (d.fcmSent || 0) + (d.webSent || 0);
+        toast(n > 0 ? 'Ghanti bhej di hai (' + n + ' device)' : 'Ghanti nahi gayi — SR ko app khol kar login karwayein');
+        startCall(d.room, type, srName.charAt(0).toUpperCase() + srName.slice(1), true);
+        watchMine(d.inviteId);
+      }).catch(function () { toast('Network masla hai — dobara koshish karein.'); });
+    });
+  });
+  var aliBtns = document.querySelectorAll('[data-call-ali]');
+  aliBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var type = b.getAttribute('data-call-ali');
+      if (modal) modal.hidden = true;
+      api('/api/call-alert', { method: 'POST', body: { type: type } }).then(function (d) {
+        if (!d.room) { toast('Call nahi lagi — dobara koshish karein.'); return; }
+        startCall(d.room, type, 'Ali Salman', true);
+        watchMine(d.inviteId);
+      }).catch(function () { toast('Network masla hai — dobara koshish karein.'); });
+    });
+  });
+  // Meri call reject hui to pata chale.
+  var mineTimer = null;
+  function watchMine(inviteId) {
+    if (mineTimer) clearInterval(mineTimer);
+    var tries = 0;
+    mineTimer = setInterval(function () {
+      tries++;
+      if (!call || tries > 30) { clearInterval(mineTimer); mineTimer = null; return; }
+      api('/api/call-invite').then(function (d) {
+        if (d.mine && d.mine.id === inviteId && d.mine.status === 'rejected') {
+          clearInterval(mineTimer); mineTimer = null;
+          toast('Call reject kar di gayi hai.');
+          endCall(false);
+        }
+        if (d.mine && d.mine.id === inviteId && d.mine.status === 'accepted') stopRing();
+      }).catch(function () {});
+    }, 3000);
+  }
+
+  /* ---------- incoming call (poll + deep link) ---------- */
+  var incoming = null; // {id, room, fromName, type}
+  var incEl = document.getElementById('mi-incoming');
+  function showIncoming(inv) {
+    if (incoming && incoming.id === inv.id) return;
+    incoming = inv;
+    document.getElementById('mi-inc-name').textContent = inv.fromName + ' ki call hai';
+    document.getElementById('mi-inc-type').textContent = (inv.type === 'voice' ? 'Voice' : 'Video') + ' call';
+    document.getElementById('mi-inc-avatar').textContent = initials(inv.fromName);
+    incEl.hidden = false;
+    startGhanti(inv.fromName === 'Ali Salman' ? 'Sir Ali Salman call kar rahe hain' : inv.fromName + ' call kar rahe hain');
+  }
+  function hideIncoming() { incoming = null; incEl.hidden = true; stopGhanti(); }
+  document.getElementById('mi-inc-receive').addEventListener('click', function () {
+    if (!incoming) return;
+    var inv = incoming;
+    hideIncoming();
+    api('/api/call-invite', { method: 'POST', body: { id: inv.id, action: 'accept' } });
+    startCall(inv.room, inv.type, inv.fromName, false);
+  });
+  document.getElementById('mi-inc-reject').addEventListener('click', function () {
+    if (!incoming) return;
+    api('/api/call-invite', { method: 'POST', body: { id: incoming.id, action: 'reject' } });
+    hideIncoming();
+  });
+  setInterval(function () {
+    if (!token() || call) return;
+    api('/api/call-invite').then(function (d) {
+      if (d.invite) showIncoming(d.invite);
+      else if (incoming) hideIncoming();
+    }).catch(function () {});
+  }, 4000);
+  // Notification dabakar aaye (?call=<srId>&type=video): invite poll
+  // se incoming screen khud aa jayegi; URL saaf kar do.
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('call')) history.replaceState(null, '', location.pathname);
+  } catch (e) {}
+})();
+</script>
+
+
+<!-- SR chat professional (v33m): SM groups bhi — har SM apna
+     group, apne SR, admin sirf woh SM; Ali + senior admin har
+     group mein jawab de sakte hain.
+     (v33l): Team Group sab SR + Ali, single
+     chat alag, photo/video/file share, naam sirf — number kabhi
+     nahi. Group mein har SR sawal kar sakta hai, jawab Ali khud
+     deta hai — koi auto-reply nahi. -->
+<div id="sr-chat-modal" class="modal" hidden>
+  <div class="modal-card" style="position:relative;max-width:520px;width:94vw;display:flex;flex-direction:column;max-height:90vh">
+    <button type="button" id="sr-chat-x" style="position:absolute;top:8px;right:12px;background:none;border:none;font-size:24px;cursor:pointer;color:#333;line-height:1">✕</button>
+    <h2 id="sr-chat-title" style="margin:0 0 2px;padding-right:34px">Chat</h2>
+    <div id="sr-chat-sub" style="color:#667781;font-size:13px;margin:0 0 10px"></div>
+    <div id="sr-chat-list" style="overflow-y:auto"></div>
+    <div id="sr-chat-thread" hidden style="flex-direction:column;min-height:0">
+      <button type="button" id="sr-chat-back" class="btn btn-ghost" style="align-self:flex-start;margin-bottom:8px">← Wapas</button>
+      <div id="sr-chat-manage" hidden style="margin-bottom:8px"></div>
+      <div id="sr-chat-msgs" style="overflow-y:auto;flex:1;min-height:240px;background:#ece5dd;border-radius:10px;padding:10px"></div>
+      <div id="sr-chat-status" style="color:#667781;font-size:13px;min-height:18px;margin-top:6px"></div>
+      <div style="display:flex;gap:8px;margin-top:4px;align-items:center">
+        <button type="button" id="sr-chat-attach" title="Photo, video ya file bhejein"
+          style="flex:none;width:46px;height:46px;border-radius:50%;border:1px solid #ccc;background:#fff;font-size:20px;cursor:pointer">📎</button>
+        <input id="sr-chat-file" type="file" hidden
+          accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt">
+        <input id="sr-chat-input" type="text" placeholder="Message likhein…" autocomplete="off"
+          style="flex:1;min-width:0;padding:12px;border:1px solid #ccc;border-radius:999px;font-size:16px">
+        <button type="button" id="sr-chat-send" class="btn btn-primary" style="border-radius:999px;padding:0 20px;height:46px">Bhejein</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('sr-chat-btn');
+  var modal = document.getElementById('sr-chat-modal');
+  if (!btn || !modal) return;
+  var badge = document.getElementById('sr-chat-badge');
+  var title = document.getElementById('sr-chat-title');
+  var sub = document.getElementById('sr-chat-sub');
+  var listEl = document.getElementById('sr-chat-list');
+  var threadEl = document.getElementById('sr-chat-thread');
+  var msgsEl = document.getElementById('sr-chat-msgs');
+  var input = document.getElementById('sr-chat-input');
+  var fileInput = document.getElementById('sr-chat-file');
+  var statusEl = document.getElementById('sr-chat-status');
+  var backBtn = document.getElementById('sr-chat-back');
+  var openThreadKind = null; // 'group', 'smgroup' ya 'single'
+  var openSrId = null, openGroupId = null, pollTimer = null, lastSig = '';
+  var mediaUrls = {};
+  function tok() { return localStorage.getItem('mi-dashboard-token') || ''; }
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ 'Authorization': 'Bearer ' + tok() }, opts.headers || {});
+    return fetch('https://api.mrinsurance.pk' + path, opts)
+      .then(function (r) { return r.json().catch(function () { return {}; }); });
+  }
+  function esc(t) { var d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; }
+  function me() { return window.__miMe || {}; }
+  function myKey() { return me().role === 'sr' ? 'sr:' + me().srId : 'admin'; }
+  function fmtTime(iso) {
+    try { return new Date(iso).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
+  function linkify(html) {
+    return html.replace(/(https?:\/\/[^\s<]+)/g,
+      '<a href="$1" target="_blank" rel="noopener" style="color:#027eb5;word-break:break-all">$1</a>');
+  }
+  function showBadge(n) {
+    if (n > 0) { badge.textContent = n > 99 ? '99+' : n; badge.hidden = false; }
+    else badge.hidden = true;
+  }
+  function checkUnread() {
+    if (!tok()) return;
+    api('/api/sr-chat/unread').then(function (d) { showBadge(d.unread || 0); }).catch(function () {});
+  }
+  setInterval(checkUnread, 30000); setTimeout(checkUnread, 4000);
+  function mediaHtml(m) {
+    if (!m.mediaId) return '';
+    var id = m.mediaId;
+    if (m.mediaKind === 'image') {
+      return '<a data-sr-media-link="' + id + '" target="_blank" rel="noopener">' +
+        '<img data-sr-media="' + id + '" alt="Tasveer" style="max-width:100%;border-radius:8px;display:block;min-height:80px;background:#d9d9d9"></a>';
+    }
+    if (m.mediaKind === 'video') {
+      return '<video data-sr-media="' + id + '" controls playsinline preload="metadata" ' +
+        'style="max-width:100%;border-radius:8px;display:block;background:#000"></video>';
+    }
+    if (m.mediaKind === 'audio') {
+      return '<audio data-sr-media="' + id + '" controls preload="metadata" style="max-width:100%"></audio>';
+    }
+    return '<a data-sr-media="' + id + '" data-sr-doc="1" download="' + esc(m.mediaName || 'file') + '" ' +
+      'style="display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.05);border-radius:8px;padding:10px;text-decoration:none;color:#111b21">' +
+      '<span style="font-size:22px">📄</span><span style="word-break:break-word;font-weight:600">' +
+      esc(m.mediaName || 'File') + '</span></a>';
+  }
+  function hydrateMedia() {
+    msgsEl.querySelectorAll('[data-sr-media]').forEach(function (el) {
+      var id = el.getAttribute('data-sr-media');
+      if (mediaUrls[id]) { applyMedia(el, id); return; }
+      if (el.getAttribute('data-loading')) return;
+      el.setAttribute('data-loading', '1');
+      fetch('https://api.mrinsurance.pk/api/sr-chat/media/' + id,
+        { headers: { 'Authorization': 'Bearer ' + tok() } })
+        .then(function (r) { if (!r.ok) throw new Error('media'); return r.blob(); })
+        .then(function (b) {
+          mediaUrls[id] = URL.createObjectURL(b);
+          msgsEl.querySelectorAll('[data-sr-media="' + id + '"]').forEach(function (e2) { applyMedia(e2, id); });
+          msgsEl.querySelectorAll('[data-sr-media-link="' + id + '"]').forEach(function (e2) { e2.href = mediaUrls[id]; });
+        })
+        .catch(function () { el.removeAttribute('data-loading'); });
+    });
+  }
+  function applyMedia(el, id) {
+    if (el.tagName === 'A') el.href = mediaUrls[id];
+    else if (!el.src) el.src = mediaUrls[id];
+    var link = msgsEl.querySelector('[data-sr-media-link="' + id + '"]');
+    if (link) link.href = mediaUrls[id];
+  }
+  function renderMsgs(messages) {
+    var sig = messages.length + ':' + (messages.length ? messages[messages.length - 1].id : 0);
+    if (sig === lastSig) return; // video/audio chalta rahe, dobara render nahi
+    var first = lastSig === '';
+    lastSig = sig;
+    msgsEl.innerHTML = messages.length ? messages.map(function (m) {
+      var own = m.senderKey === myKey();
+      var nameHtml = (!own && (openThreadKind === 'group' || openThreadKind === 'smgroup' || m.sender === 'admin'))
+        ? '<div style="font-size:12px;font-weight:700;color:' +
+          (m.sender === 'admin' ? '#0b6e4f' : '#027eb5') + ';margin-bottom:2px">' +
+          esc(m.senderName || '') + (m.sender === 'admin' ? ' ★' : '') + '</div>'
+        : '';
+      return '<div style="display:flex;justify-content:' + (own ? 'flex-end' : 'flex-start') + ';margin:4px 0">' +
+        '<div style="max-width:82%;background:' + (own ? '#dcf8c6' : '#fff') + ';border-radius:10px;padding:8px 10px;box-shadow:0 1px 1px rgba(0,0,0,.12)">' +
+        nameHtml + mediaHtml(m) +
+        (m.body ? '<div style="white-space:pre-wrap;word-break:break-word;font-size:15px;margin-top:' +
+          (m.mediaId ? '6px' : '0') + '">' + linkify(esc(m.body)) + '</div>' : '') +
+        '<div style="font-size:11px;color:#667781;text-align:right;margin-top:2px">' + fmtTime(m.createdAt) + '</div></div></div>';
+    }).join('') : '<p style="text-align:center;color:#667781">Abhi koi message nahi. Pehla message likhein.</p>';
+    hydrateMedia();
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    if (first) setTimeout(function () { msgsEl.scrollTop = msgsEl.scrollHeight; }, 300);
+  }
+  function loadThread() {
+    var q = openThreadKind === 'group' ? '?thread=group'
+      : openThreadKind === 'smgroup' ? '?thread=smgroup&groupId=' + openGroupId
+      : '?thread=single' + (openSrId ? '&srId=' + openSrId : '');
+    api('/api/sr-chat' + q).then(function (d) {
+      if (d.messages) {
+        renderMsgs(d.messages); checkUnread();
+        if (d.members) {
+          sub.textContent = d.members.map(function (x) {
+            return x.name + (x.owner ? ' ★ SM' : x.admin ? ' ★' : '');
+          }).join(', ');
+        }
+        if (openThreadKind === 'smgroup') renderManage(d);
+      }
+    }).catch(function () {});
+  }
+  var manageEl = document.getElementById('sr-chat-manage');
+  function renderManage(d) {
+    if (!d.canManage) { manageEl.hidden = true; manageEl.innerHTML = ''; return; }
+    manageEl.hidden = false;
+    manageEl.innerHTML =
+      '<details style="border:1px solid #e9edef;border-radius:10px;padding:8px 10px">' +
+      '<summary style="cursor:pointer;font-weight:700">Group members — SR add / hatayein</summary>' +
+      '<div style="margin-top:6px">' + (d.allSrs || []).map(function (x) {
+        if (x.owner) return '<div style="padding:6px 0;border-bottom:1px solid #f0f2f5"><b>' +
+          esc(x.name) + '</b> <span style="color:#0b6e4f">★ Group Admin (SM)</span></div>';
+        return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f0f2f5">' +
+          '<span style="flex:1;font-weight:600">' + esc(x.name) + '</span>' +
+          '<button type="button" data-member-sr="' + x.srId + '" data-enable="' + (x.member ? '0' : '1') + '" ' +
+          'class="btn ' + (x.member ? 'btn-ghost' : 'btn-primary') + '" style="border-radius:999px;padding:5px 14px">' +
+          (x.member ? 'Hatayein' : 'Add karein') + '</button></div>';
+      }).join('') + '</div></details>';
+    manageEl.querySelectorAll('[data-member-sr]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        api('/api/sr-chat/groups', { method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'member', groupId: Number(openGroupId),
+            srId: Number(b.getAttribute('data-member-sr')),
+            enable: b.getAttribute('data-enable') === '1' }) })
+          .then(function () { loadThread(); })
+          .catch(function () { b.disabled = false; });
+      });
+    });
+  }
+  function openThread(kind, srId, name, groupId) {
+    openThreadKind = kind; openSrId = srId; openGroupId = groupId || null; lastSig = '';
+    manageEl.hidden = true; manageEl.innerHTML = '';
+    title.textContent = name;
+    sub.textContent = kind === 'group'
+      ? 'Sab SR + Ali Salman — sawal karein, jawab Ali sahab khud denge'
+      : kind === 'smgroup' ? 'SM group — members load ho rahe hain…'
+      : 'Single chat — sirf aap aur ' + name;
+    input.placeholder = kind === 'single' ? 'Message likhein…' : 'Sawal / message likhein…';
+    listEl.hidden = true; threadEl.hidden = false; threadEl.style.display = 'flex';
+    msgsEl.innerHTML = '<p style="text-align:center;color:#667781">Load ho raha hai…</p>';
+    statusEl.textContent = '';
+    loadThread();
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(loadThread, 5000);
+    setTimeout(function () { input.focus(); }, 100);
+  }
+  function rowHtml(kind, srId, name, lastBody, unread, avatar, groupId) {
+    return '<button type="button" data-kind="' + kind + '" data-sr="' + (srId || '') +
+      '" data-group="' + (groupId || '') + '" data-name="' + esc(name) + '" ' +
+      'style="display:flex;width:100%;align-items:center;gap:10px;background:none;border:none;border-bottom:1px solid #e9edef;padding:12px 4px;cursor:pointer;text-align:left">' +
+      '<span style="width:44px;height:44px;border-radius:50%;background:#0b6e4f;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:none">' + avatar + '</span>' +
+      '<span style="flex:1;min-width:0"><span style="display:block;font-weight:700;font-size:16px">' + esc(name) + '</span>' +
+      '<span style="display:block;color:#667781;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(lastBody || 'Koi message nahi') + '</span></span>' +
+      (unread ? '<span style="background:#25d366;color:#fff;border-radius:999px;min-width:22px;height:22px;line-height:22px;text-align:center;font-size:12px;font-weight:700;padding:0 6px">' + unread + '</span>' : '') +
+      '</button>';
+  }
+  function openList() {
+    openThreadKind = null; openSrId = null; openGroupId = null;
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    title.textContent = 'Chat';
+    sub.textContent = 'Team Group sab ke liye, SM group apni team ke liye, single chat sirf Ali sahab se';
+    threadEl.hidden = true; threadEl.style.display = 'none'; listEl.hidden = false;
+    listEl.innerHTML = '<p style="color:#667781">Load ho raha hai…</p>';
+    api('/api/sr-chat').then(function (d) {
+      var html = rowHtml('group', null, 'Team Group',
+        (d.group && d.group.lastBody) || 'Sab SR + Ali Salman — sawal yahan karein',
+        d.group && d.group.unread, '👥');
+      html += (d.groups || []).map(function (g) {
+        return rowHtml('smgroup', null, g.name,
+          g.lastBody || ('SM: ' + (g.ownerName || '') + ' — ' + g.memberCount + ' members'),
+          g.unread, '👨‍👩‍👧', g.groupId);
+      }).join('');
+      if (d.canCreateGroup) {
+        html += '<div style="margin:12px 0;border:1px solid #e9edef;border-radius:10px;padding:10px">' +
+          '<div style="font-weight:700;margin-bottom:6px">Naya SM Group banayein</div>' +
+          '<input id="sr-new-group-name" type="text" placeholder="Group ka naam" ' +
+          'style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px;margin-bottom:8px">' +
+          (me().role === 'admin'
+            ? '<select id="sr-new-group-owner" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px;margin-bottom:8px">' +
+              '<option value="">SM chunein (group admin)</option></select>'
+            : '') +
+          '<button type="button" id="sr-new-group-btn" class="btn btn-primary" style="border-radius:999px;padding:8px 18px">Group banayein</button>' +
+          '<div id="sr-new-group-status" style="color:#b3261e;font-size:13px;margin-top:6px"></div></div>';
+      }
+      html += (d.threads || []).map(function (t) {
+        return rowHtml('single', t.srId, t.name, t.lastBody, t.unread,
+          esc((t.name || '?').charAt(0)));
+      }).join('');
+      if (me().role === 'admin') {
+        html += '<div id="sr-chat-sms" style="margin-top:16px;border-top:1px solid #e9edef;padding-top:10px">' +
+          '<div style="font-weight:700">Sales Manager (SM)</div>' +
+          '<div style="color:#667781;font-size:13px;margin:2px 0 8px">Jis ko SM banayein, wo apna group bana kar apne SR add kar sakega. Group ka admin sirf woh SM hoga; aap har group mein jawab de sakenge.</div>' +
+          '<div id="sr-chat-sms-list" style="color:#667781;font-size:14px">Load ho raha hai…</div></div>';
+        html += '<div id="sr-chat-admins" style="margin-top:16px;border-top:1px solid #e9edef;padding-top:10px">' +
+          '<div style="font-weight:700">Senior Admin</div>' +
+          '<div style="color:#667781;font-size:13px;margin:2px 0 8px">Jis senior ko admin banayein, wo aap ke saath chat dekh aur jawab de sakega.</div>' +
+          '<div id="sr-chat-admins-list" style="color:#667781;font-size:14px">Load ho raha hai…</div></div>';
+      }
+      listEl.innerHTML = html;
+      listEl.querySelectorAll('[data-kind]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          openThread(b.getAttribute('data-kind'),
+            b.getAttribute('data-sr') || null, b.getAttribute('data-name'),
+            b.getAttribute('data-group') || null);
+        });
+      });
+      if (d.canCreateGroup) wireCreateGroup();
+      if (me().role === 'admin') { loadSms(); loadAdmins(); }
+    }).catch(function () { listEl.innerHTML = '<p>Network masla hai — dobara koshish karein.</p>'; });
+  }
+  function loadSms() {
+    var box = document.getElementById('sr-chat-sms-list');
+    var sel = document.getElementById('sr-new-group-owner');
+    api('/api/sr-chat/sms').then(function (d) {
+      if (sel) {
+        sel.innerHTML = '<option value="">SM chunein (group admin)</option>' +
+          (d.srs || []).map(function (x) {
+            return '<option value="' + x.srId + '">' + esc(x.name) +
+              (x.isSm ? ' (SM)' : '') + '</option>';
+          }).join('');
+      }
+      if (!box) return;
+      box.innerHTML = (d.srs || []).map(function (x) {
+        return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f2f5">' +
+          '<span style="flex:1;color:#111b21;font-weight:600">' + esc(x.name) +
+          (x.isSm ? ' <span style="color:#0b6e4f">★ SM</span>' : '') + '</span>' +
+          '<button type="button" data-sm-sr="' + x.srId + '" data-enable="' + (x.isSm ? '0' : '1') + '" ' +
+          'class="btn ' + (x.isSm ? 'btn-ghost' : 'btn-primary') + '" style="border-radius:999px;padding:6px 14px">' +
+          (x.isSm ? 'SM hatayein' : 'SM banayein') + '</button></div>';
+      }).join('') || 'Koi SR nahi.';
+      box.querySelectorAll('[data-sm-sr]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          api('/api/sr-chat/sms', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ srId: Number(b.getAttribute('data-sm-sr')),
+              enable: b.getAttribute('data-enable') === '1' }) })
+            .then(openList).catch(function () { b.disabled = false; });
+        });
+      });
+    }).catch(function () { if (box) box.textContent = 'SM list load nahi hui.'; });
+  }
+  function wireCreateGroup() {
+    var btn2 = document.getElementById('sr-new-group-btn');
+    if (!btn2) return;
+    if (me().role === 'admin') loadSms();
+    btn2.addEventListener('click', function () {
+      var name = document.getElementById('sr-new-group-name').value.trim();
+      var sel = document.getElementById('sr-new-group-owner');
+      var st = document.getElementById('sr-new-group-status');
+      if (!name) { st.textContent = 'Group ka naam likhein.'; return; }
+      var payload = { action: 'create', name: name };
+      if (sel) {
+        if (!sel.value) { st.textContent = 'SM chunein.'; return; }
+        payload.ownerSrId = Number(sel.value);
+      }
+      btn2.disabled = true;
+      api('/api/sr-chat/groups', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload) })
+        .then(function (r) {
+          if (r && r.error) { st.textContent = r.error; btn2.disabled = false; return; }
+          openThread('smgroup', null, name, r.groupId);
+        })
+        .catch(function () { st.textContent = 'Network masla hai.'; btn2.disabled = false; });
+    });
+  }
+  function loadAdmins() {
+    var box = document.getElementById('sr-chat-admins-list');
+    if (!box) return;
+    api('/api/sr-chat/admins').then(function (d) {
+      box.innerHTML = (d.srs || []).map(function (s) {
+        return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f2f5">' +
+          '<span style="flex:1;color:#111b21;font-weight:600">' + esc(s.name) +
+          (s.isChatAdmin ? ' <span style="color:#0b6e4f">★ Admin</span>' : '') + '</span>' +
+          '<button type="button" data-admin-sr="' + s.srId + '" data-enable="' + (s.isChatAdmin ? '0' : '1') + '" ' +
+          'class="btn ' + (s.isChatAdmin ? 'btn-ghost' : 'btn-primary') + '" style="border-radius:999px;padding:6px 14px">' +
+          (s.isChatAdmin ? 'Admin hatayein' : 'Admin banayein') + '</button></div>';
+      }).join('') || 'Koi SR nahi.';
+      box.querySelectorAll('[data-admin-sr]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          api('/api/sr-chat/admins', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ srId: Number(b.getAttribute('data-admin-sr')),
+              enable: b.getAttribute('data-enable') === '1' }) })
+            .then(loadAdmins).catch(function () { b.disabled = false; });
+        });
+      });
+    }).catch(function () { box.textContent = 'Senior Admin list load nahi hui.'; });
+  }
+  function closeModal() {
+    modal.hidden = true; openThreadKind = null; openSrId = null; openGroupId = null;
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    checkUnread();
+  }
+  btn.addEventListener('click', function () { modal.hidden = false; openList(); });
+  document.getElementById('sr-chat-x').addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  backBtn.addEventListener('click', openList);
+  function send() {
+    var text = input.value.trim();
+    if (!text || !openThreadKind) return;
+    input.value = '';
+    var payload = { body: text, thread: openThreadKind };
+    if (openThreadKind === 'single' && openSrId) payload.srId = Number(openSrId);
+    if (openThreadKind === 'smgroup' && openGroupId) payload.groupId = Number(openGroupId);
+    api('/api/sr-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload) })
+      .then(function (d) {
+        if (d && d.error) { statusEl.textContent = d.error; input.value = text; return; }
+        statusEl.textContent = ''; loadThread();
+      })
+      .catch(function () { input.value = text; statusEl.textContent = 'Network masla hai — dobara koshish karein.'; });
+  }
+  document.getElementById('sr-chat-send').addEventListener('click', send);
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
+  document.getElementById('sr-chat-attach').addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (!f || !openThreadKind) return;
+    if (f.size > 16 * 1024 * 1024) {
+      statusEl.textContent = 'File 16 MB se bari hai. Chhoti file bhejein.';
+      return;
+    }
+    var fd = new FormData();
+    fd.append('file', f);
+    fd.append('thread', openThreadKind);
+    if (openThreadKind === 'single' && openSrId) fd.append('srId', openSrId);
+    if (openThreadKind === 'smgroup' && openGroupId) fd.append('groupId', openGroupId);
+    if (input.value.trim()) fd.append('body', input.value.trim());
+    statusEl.textContent = 'File ja rahi hai… ' + f.name;
+    fetch('https://api.mrinsurance.pk/api/sr-chat', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + tok() },
+      body: fd,
+    }).then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        if (d && d.error) { statusEl.textContent = d.error; return; }
+        input.value = ''; statusEl.textContent = ''; loadThread();
+      })
+      .catch(function () { statusEl.textContent = 'File nahi gayi — dobara koshish karein.'; });
   });
 })();
 </script>
@@ -1295,6 +2079,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33j"></script>
+<script src="app.js?v=33m"></script>
 </body>
 </html>
