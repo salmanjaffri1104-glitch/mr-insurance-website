@@ -1,7 +1,7 @@
 {
   "apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk",
-  "notes": "Call receive fix: offer sirf aik taraf se, Receive par call judegi. App v3.4 waisa hi.",
+  "notes": "Mobile header layout saaf, call receive screen mobile par sahi. App v3.4 waisa hi.",
   "versionCode": 25,
   "versionName": "3.4",
-  "frontend": "33w"
+  "frontend": "33y"
 }

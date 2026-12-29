@@ -1264,7 +1264,7 @@ html{scrollbar-gutter:stable}
 <script>
 (function () {
   var API = 'https://api.mrinsurance.pk';
-  var ICE = { iceServers: [
+  var ICE = { iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle', iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
@@ -1531,7 +1531,7 @@ html{scrollbar-gutter:stable}
           }
         });
         call.seenFirstPoll = true;
-        call.timers.push(setInterval(pollLoop, 1500));
+        call.timers.push(setInterval(pollLoop, 800)); // v33x: signaling tez, call jaldi jude
         call.timers.push(setInterval(function () {
           if (call) api('/api/call-presence', { method: 'POST', body: { room: call.room } });
         }, 4000));
@@ -1660,7 +1660,12 @@ html{scrollbar-gutter:stable}
     var tries = 0;
     mineTimer = setInterval(function () {
       tries++;
-      if (!call || tries > 30) { clearInterval(mineTimer); mineTimer = null; return; }
+      if (!call) { clearInterval(mineTimer); mineTimer = null; return; }
+      if (tries > 30) { // 45 second na uthi: kaat do, missed call jayegi (v33x)
+        clearInterval(mineTimer); mineTimer = null;
+        if (myInviteId) { toast('Call nahi uthi — missed call bhej di hai.'); endCall(true); }
+        return;
+      }
       api('/api/call-invite').then(function (d) {
         if (d.mine && d.mine.id === inviteId && d.mine.status === 'rejected') {
           clearInterval(mineTimer); mineTimer = null;
@@ -1669,7 +1674,7 @@ html{scrollbar-gutter:stable}
         }
         if (d.mine && d.mine.id === inviteId && d.mine.status === 'accepted') { stopRing(); myInviteId = null; }
       }).catch(function () {});
-    }, 3000);
+    }, 1500);
   }
 
   /* ---------- incoming call (poll + deep link) ---------- */
@@ -1703,7 +1708,7 @@ html{scrollbar-gutter:stable}
       if (d.invite) showIncoming(d.invite);
       else if (incoming) hideIncoming();
     }).catch(function () {});
-  }, 2000);
+  }, 1000);
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
     if (e.data && e.data.kind === 'call-cancel' && incoming) hideIncoming();
   });
@@ -2196,9 +2201,52 @@ html{scrollbar-gutter:stable}
 })();
 </script>
 
+<!-- v33y (Ali mobile screenshot 29 Dec 21:19): mobile header text
+     aik aik lafz neeche gir raha tha kyunke header aik hi line
+     (nowrap) mein band tha aur buttons ne text ko daba diya tha.
+     Mobile par header oopar-neeche: pehle naam/date/role poori
+     chauraai mein, phir Training/SR Call/Chat/install/Logout
+     apni line mein wrap. Call receive screen mobile par poori
+     screen (100dvh + safe-area), button hamesha nazar aayein.
+     Sirf yehi layout, baqi kuch nahi chheda. PC waisa hi. -->
+<style>
+@media(max-width:899px){
+  .app-header{flex-direction:column;align-items:stretch;flex-wrap:nowrap;
+    gap:8px;padding:10px 12px}
+  .header-text{flex:none;width:100%;min-width:0;overflow:visible}
+  .app-header h1{font-size:18px;line-height:1.25;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .header-text p:not([hidden]){display:block;margin:2px 0 0;
+    font-size:12px;line-height:1.35;white-space:normal;overflow:visible;
+    max-width:none}
+  .header-actions{flex:none;width:100%;margin-left:0;display:flex;
+    flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:6px}
+  .header-actions .btn{flex:1 1 auto;white-space:nowrap;
+    padding:7px 10px;font-size:12.5px;min-height:34px;line-height:1.2}
+  .header-actions #install-btn{flex:1 1 55%}
+  .header-logout{flex:1 1 30%;text-align:center}
+  .header-logout .btn{width:100%;padding:7px 10px;font-size:12.5px}
+  .tabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
+  .tab{flex:0 0 auto;white-space:nowrap}
+  /* Call receive screen mobile par poori screen, sahi khule */
+  #mi-incoming{height:100dvh;box-sizing:border-box;overflow-y:auto;
+    padding:max(20px,env(safe-area-inset-top)) 20px
+      max(28px,env(safe-area-inset-bottom))}
+  #mi-incoming .mi-avatar{width:104px;height:104px;font-size:38px;
+    margin-bottom:16px;flex:0 0 auto}
+  #mi-incoming h2{font-size:24px;line-height:1.3;max-width:100%;
+    overflow-wrap:break-word}
+  #mi-incoming p{margin:0 0 34px;font-size:16px}
+  .mi-inc-btns{gap:min(64px,14vw)}
+  #mi-call-screen{height:100dvh}
+  #mi-call-grid{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+  #mi-call-bar{flex-wrap:wrap;
+    padding:14px 10px max(22px,env(safe-area-inset-bottom))}
+}
+</style>
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33w"></script>
+<script src="app.js?v=33y"></script>
 </body>
 </html>

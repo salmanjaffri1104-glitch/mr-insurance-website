@@ -22,7 +22,7 @@ self.addEventListener('install', function (event) {
         fetch('/dashboard/', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/', r); })
           .catch(function () {}),
-        fetch('/dashboard/app.js?v=33w', { cache: 'no-store', credentials: 'same-origin' })
+        fetch('/dashboard/app.js?v=33y', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/app.js', r); })
           .catch(function () {})
       ]);
@@ -46,6 +46,7 @@ self.addEventListener('push', function (event) {
   catch (e) { data = { body: event.data ? event.data.text() : '' }; }
   var title = data.title || 'New client message';
   var isCall = data.kind === 'call';
+  var isMissed = data.kind === 'missed-call';
   // Call kaat di gayi: ghanti notification hatao, khula dashboard
   // incoming screen band kare (v33o).
   if (data.kind === 'call-cancel') {
@@ -60,11 +61,19 @@ self.addEventListener('push', function (event) {
     return;
   }
   event.waitUntil(Promise.all([
+    isMissed ? Promise.all([
+      self.registration.getNotifications({ tag: 'mr-insurance-call' })
+        .then(function (list) { list.forEach(function (n) { n.close(); }); })
+        .catch(function () {}),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        .then(function (list) { list.forEach(function (c) { c.postMessage({ kind: 'call-cancel' }); }); })
+        .catch(function () {})
+    ]) : Promise.resolve(),
     self.registration.showNotification(title, {
       body: data.body || 'Dashboard Inbox mein naya message aya hai.',
       icon: 'logo.png',
       badge: 'logo.png',
-      tag: isCall ? 'mr-insurance-call' : 'mr-insurance-inbox',
+      tag: isCall ? 'mr-insurance-call' : isMissed ? 'mr-insurance-missed' : 'mr-insurance-inbox',
       renotify: true,
       requireInteraction: isCall,
       vibrate: isCall ? [500, 200, 500, 200, 500, 200, 500] : [300, 150, 300, 150, 300],
