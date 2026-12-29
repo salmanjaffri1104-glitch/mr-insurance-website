@@ -1,7 +1,7 @@
 {
   "apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk",
-  "notes": "Call Receive fix: Receive dabate hi call seedhi judti hai, dashboard sirf nahi khulta. Screen par sirf caller ka naam. App v3.6.",
-  "versionCode": 27,
-  "versionName": "3.6",
-  "frontend": "34a"
+  "notes": "Lock screen call fix: call screen lock ke oopar bina code khulegi, Receive par bhi code nahi mangega. Inbox scope fix (v34b) bhi shamil. App v3.7.",
+  "versionCode": 28,
+  "versionName": "3.7",
+  "frontend": "34c"
 }

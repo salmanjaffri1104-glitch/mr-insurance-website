@@ -356,7 +356,7 @@
         : '/api/wa-messages?sinceId=' + lastMaxMsgId + '&limit=30');
       var changedConvs = d.conversations || d.messages || [];
       var hadNew = checkNewIncoming(changedConvs);
-      var convs = full ? changedConvs : mergeConversations(changedConvs);
+      var convs = scopeConvs(full ? changedConvs : mergeConversations(scopeConvs(changedConvs)));
       if (full && !convs.length && state.conversations.length) convs = state.conversations;
       if (full) lastFullInboxAt = Date.now();
       noteMaxMsgId(changedConvs);
@@ -743,11 +743,45 @@
 
   // Cache-first (Ali, 24 Dec 2026): app khulte hi purana data foran
   // nazar aaye, fresh data peeche se aa kar update ho jaye — rukna nahi.
+  // v34b: cache har login ka alag — admin ki chat list SR login par
+  // kabhi nazar na aaye (Mehvish inbox mein sab message, 29 Dec 2026).
+  function cacheOwner() {
+    var me = state.me || {};
+    return (me.role || 'admin') + ':' + (me.srId || '');
+  }
+  function cacheClearAll() {
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && (k.indexOf('mi-cache-') === 0 || k.indexOf('mi-thread-') === 0)) kill.push(k);
+      }
+      kill.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+    state.conversations = []; state.messages = [];
+    lastConvSig = ''; lastConvSigById = {}; lastMaxMsgId = 0; lastFullInboxAt = 0;
+  }
   function cacheSave(key, val) {
-    try { localStorage.setItem('mi-cache-' + key, JSON.stringify(val)); } catch (e) {}
+    try {
+      localStorage.setItem('mi-cache-owner', cacheOwner());
+      localStorage.setItem('mi-cache-' + key, JSON.stringify(val));
+    } catch (e) {}
   }
   function cacheLoad(key) {
-    try { return JSON.parse(localStorage.getItem('mi-cache-' + key) || 'null'); } catch (e) { return null; }
+    try {
+      if (localStorage.getItem('mi-cache-owner') !== cacheOwner()) return null;
+      return JSON.parse(localStorage.getItem('mi-cache-' + key) || 'null');
+    } catch (e) { return null; }
+  }
+  // SR ko sirf apni assigned lead / apne client ki chat — server filter
+  // ke saath ye doosri hifazat hai, purani list kabhi na dikhe.
+  function scopeConvs(convs) {
+    var me = state.me || {};
+    if (me.role !== 'sr' || !me.srId) return convs || [];
+    return (convs || []).filter(function (c) {
+      return Number(c.srId) === Number(me.srId) ||
+        Number(c.assignedSrId) === Number(me.srId);
+    });
   }
 
   // Chat cache save (26 Dec 2026 network fix): refresh ke baad bhi
@@ -857,7 +891,7 @@
     // Cache-first: purani chat list foran nazar aaye, fresh peeche se.
     if (state.conversations.length && state.tab === 'inbox') renderInbox();
     var d = await api('/api/wa-messages');
-    var convs = d.conversations || d.messages || [];
+    var convs = scopeConvs(d.conversations || d.messages || []);
     // v33v: mobile par inbox khali na ho — server se khali jawab aaye
     // aur purani list maujood ho to purani hi rakho, peeche dobara
     // koshish hogi (poll). Data server par mehfooz hai.
@@ -3427,6 +3461,10 @@
         state.me = { role: data.role || 'admin', srId: data.srId || null,
           srName: data.srName || OWNER_NAME, srPhone: data.srPhone || OWNER_PHONE };
         window.__miMe = state.me;
+        // v34b: doosra banda login kare to pehle wale ki chat list saaf.
+        try {
+          if (localStorage.getItem('mi-cache-owner') !== cacheOwner()) cacheClearAll();
+        } catch (e) {}
         err.hidden = true;
         showApp();
         await loadAll();
@@ -3440,6 +3478,7 @@
     $('logout-btn').addEventListener('click', async function () {
       await removePush();
       try { await api('/api/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
+      cacheClearAll();
       showLogin();
       toast('Logout ho gaya.');
     });
