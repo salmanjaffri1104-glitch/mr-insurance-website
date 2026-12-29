@@ -1,7 +1,7 @@
 {
   "apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk",
-  "notes": "Mobile header layout saaf, call receive screen mobile par sahi. App v3.4 waisa hi.",
-  "versionCode": 25,
-  "versionName": "3.4",
-  "frontend": "33y"
+  "notes": "Call Receive oopar swipe, Reject neeche swipe, hilta button. Receive ke baad call judna fix, too-too band. App v3.5.",
+  "versionCode": 26,
+  "versionName": "3.5",
+  "frontend": "33z"
 }

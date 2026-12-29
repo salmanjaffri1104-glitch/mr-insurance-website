@@ -1240,6 +1240,11 @@ html{scrollbar-gutter:stable}
 .mi-inc .rej svg{transform:rotate(135deg)}
 .mi-inc .recv{background:#25d366}
 .mi-inc .rej{background:#d93025}
+#mi-incoming .mi-hint{color:#cfe8dc;margin:0 0 22px;font-size:15px}
+.mi-inc button{touch-action:none;-webkit-user-select:none;user-select:none;will-change:transform}
+@keyframes mi-wiggle{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.mi-inc .recv{animation:mi-wiggle 1.1s ease-in-out infinite}
+.mi-inc .recv.mi-drag{animation:none}
 </style>
 <div id="mi-call-screen" hidden>
   <div id="mi-call-head"></div>
@@ -1256,6 +1261,7 @@ html{scrollbar-gutter:stable}
   <div class="mi-avatar" id="mi-inc-avatar">AS</div>
   <h2 id="mi-inc-name">Ali Salman ki call hai</h2>
   <p id="mi-inc-type">Video call</p>
+  <p class="mi-hint">Receive ke liye sabz button oopar swipe karein, Reject ke liye laal button neeche swipe karein</p>
   <div class="mi-inc-btns">
     <div class="mi-inc"><button type="button" class="rej" id="mi-inc-reject" aria-label="Reject"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button><span>Reject</span></div>
     <div class="mi-inc"><button type="button" class="recv" id="mi-inc-receive" aria-label="Receive"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button><span>Receive</span></div>
@@ -1372,10 +1378,22 @@ html{scrollbar-gutter:stable}
     return api('/api/call-signal', { method: 'POST', body: { room: call.room, to: to, kind: kind, payload: payload } });
   }
 
+  // v33z: offer bhejna aik jagah — pehli dafa bhi, aur call na
+  // jude to dobara (ICE restart) bhi, taake Receive ke baad call
+  // lazmi jude aur caller ki too-too band ho.
+  function offerNow(entry, peerKey, restart) {
+    if (!call || !entry) return;
+    entry.lastOfferAt = Date.now();
+    entry.pc.createOffer(restart ? { iceRestart: true } : undefined).then(function (offer) {
+      return entry.pc.setLocalDescription(offer);
+    }).then(function () {
+      return sendSignal(peerKey, 'offer', { sdp: entry.pc.localDescription.sdp, type: entry.pc.localDescription.type, name: call.myName });
+    }).catch(function () {});
+  }
   function makePeer(peerKey, peerName, iOffer) {
     if (call.peers[peerKey]) return call.peers[peerKey];
     var pc = new RTCPeerConnection(ICE);
-    var entry = { pc: pc, name: peerName, pendingIce: (call.orphanIce[peerKey] || []), remoteSet: false };
+    var entry = { pc: pc, name: peerName, pendingIce: (call.orphanIce[peerKey] || []), remoteSet: false, createdAt: Date.now(), lastOfferAt: 0 };
     delete call.orphanIce[peerKey];
     call.peers[peerKey] = entry;
     tile(peerKey, peerName, false);
@@ -1404,13 +1422,7 @@ html{scrollbar-gutter:stable}
       }
       if (pc.connectionState === 'connected') { stopRing(); subEl.textContent = 'Call jud gayi hai'; }
     };
-    if (iOffer) {
-      pc.createOffer().then(function (offer) {
-        return pc.setLocalDescription(offer).then(function () {
-          return sendSignal(peerKey, 'offer', { sdp: pc.localDescription.sdp, type: pc.localDescription.type, name: call.myName });
-        });
-      }).catch(function () {});
-    }
+    if (iOffer) offerNow(entry, peerKey, false);
     return entry;
   }
   function dropPeer(peerKey) {
@@ -1426,6 +1438,16 @@ html{scrollbar-gutter:stable}
     if (!call) return;
     var from = sig.from;
     if (sig.kind === 'bye') { dropPeer(from); delete call.knownPeers[from]; return; }
+    if (sig.kind === 'ready') {
+      // Receiver room mein aa gaya hai: too-too band, aur offer
+      // meri taraf se hai to foran (dobara) bhejo (v33z).
+      stopRing(); call.peerSeen = true;
+      if (shouldOffer(from)) {
+        var re = call.peers[from] || makePeer(from, sig.payload.name || from, false);
+        if (re.pc.connectionState !== 'connected') offerNow(re, from, !!re.lastOfferAt);
+      }
+      return;
+    }
     if (sig.kind === 'offer') {
       var entry = makePeer(from, sig.payload.name || from, false);
       var pre = Promise.resolve();
@@ -1477,12 +1499,22 @@ html{scrollbar-gutter:stable}
       if (!call) return;
       (d.peers || []).forEach(function (p) {
         if (p.peerKey === call.me) return;
-        // Naya peer: jo pehle se room mein tha wo offer karega —
-        // newcomer sirf jawab deta hai, glare nahi hota. Pehchan:
-        // main jis waqt aaya, us ke baad aane walon ko offer.
+        // Doosra banda room mein hai = call utha li gayi hai:
+        // caller ki too-too foran band (v33z).
+        call.peerSeen = true; stopRing();
         if (!call.peers[p.peerKey] && call.knownPeers[p.peerKey] !== true) {
           call.knownPeers[p.peerKey] = true;
           if (shouldOffer(p.peerKey)) makePeer(p.peerKey, p.name, true);
+          else sendSignal(p.peerKey, 'ready', { name: call.myName });
+        }
+      });
+      // Call 6 second mein na jude to offer dobara bhejo (v33z) —
+      // pehla offer kahin atak gaya ho to call phir bhi jud jaye.
+      Object.keys(call.peers).forEach(function (k) {
+        var e = call.peers[k];
+        if (shouldOffer(k) && e.pc.connectionState !== 'connected' &&
+            Date.now() - e.createdAt > 6000 && Date.now() - e.lastOfferAt > 6000) {
+          offerNow(e, k, true);
         }
       });
       call.seenFirstPoll = true;
@@ -1513,21 +1545,26 @@ html{scrollbar-gutter:stable}
       document.getElementById('mi-btn-cam').classList.toggle('off', !wantVideo);
       document.getElementById('mi-btn-mic').classList.remove('off');
       if (ring) startRing();
-      return api('/api/call-presence', { method: 'POST', body: { room: room } }).then(function (d) {
+      // v33z ASAL FIX: purane signals ka baseline presence se
+      // PEHLE lo. Pehle presence pehle jati thi, caller receiver
+      // ko dekh kar offer bhej deta tha, aur receiver baseline
+      // mein wohi offer purana samajh kar phenk deta tha — call
+      // Receive ke baad bhi judti nahi thi, too-too chalti rehti.
+      return api('/api/call-signal?room=' + encodeURIComponent(room) + '&after=0').then(function (d) {
+        (d.signals || []).forEach(function (sig) { if (sig.id > call.lastSignal) call.lastSignal = sig.id; });
+        return api('/api/call-presence', { method: 'POST', body: { room: room } });
+      }).then(function (d) {
         call.me = d.me; call.myName = d.name || 'Ali Salman';
         tile('local', call.myName, true);
         setTileStream('local', stream);
-        // v33w: pichli call ke purane signals (offer/bye) replay
-        // na hon — join se pehle ke signals chhod do.
-        return api('/api/call-signal?room=' + encodeURIComponent(room) + '&after=0');
-      }).then(function (d) {
-        (d.signals || []).forEach(function (sig) { if (sig.id > call.lastSignal) call.lastSignal = sig.id; });
         return api('/api/call-presence?room=' + encodeURIComponent(room));
       }).then(function (d) {
         (d.peers || []).forEach(function (p) {
           if (p.peerKey !== call.me) {
             call.knownPeers[p.peerKey] = true;
+            call.peerSeen = true; stopRing();
             if (shouldOffer(p.peerKey)) makePeer(p.peerKey, p.name, true);
+            else sendSignal(p.peerKey, 'ready', { name: call.myName });
           }
         });
         call.seenFirstPoll = true;
@@ -1661,9 +1698,9 @@ html{scrollbar-gutter:stable}
     mineTimer = setInterval(function () {
       tries++;
       if (!call) { clearInterval(mineTimer); mineTimer = null; return; }
-      if (tries > 30) { // 45 second na uthi: kaat do, missed call jayegi (v33x)
+      if (tries > 56) { // ~45 second na uthi: kaat do, missed call jayegi (v33x)
         clearInterval(mineTimer); mineTimer = null;
-        if (myInviteId) { toast('Call nahi uthi — missed call bhej di hai.'); endCall(true); }
+        if (myInviteId && !(call && call.peerSeen)) { toast('Call nahi uthi — missed call bhej di hai.'); endCall(true); }
         return;
       }
       api('/api/call-invite').then(function (d) {
@@ -1674,7 +1711,7 @@ html{scrollbar-gutter:stable}
         }
         if (d.mine && d.mine.id === inviteId && d.mine.status === 'accepted') { stopRing(); myInviteId = null; }
       }).catch(function () {});
-    }, 1500);
+    }, 800);
   }
 
   /* ---------- incoming call (poll + deep link) ---------- */
@@ -1690,18 +1727,50 @@ html{scrollbar-gutter:stable}
     startGhanti(inv.fromName === 'Ali Salman' ? 'Sir Ali Salman calling' : inv.fromName === 'Hassan Abbas (A.M)' ? 'Area Manager Hassan Abbas is calling' : inv.fromName + ' is calling');
   }
   function hideIncoming() { incoming = null; incEl.hidden = true; stopGhanti(); }
-  document.getElementById('mi-inc-receive').addEventListener('click', function () {
+  function doReceive() {
     if (!incoming) return;
     var inv = incoming;
     hideIncoming();
     api('/api/call-invite', { method: 'POST', body: { id: inv.id, action: 'accept' } });
     startCall(inv.room, inv.type, inv.fromName, false);
-  });
-  document.getElementById('mi-inc-reject').addEventListener('click', function () {
+  }
+  function doReject() {
     if (!incoming) return;
     api('/api/call-invite', { method: 'POST', body: { id: incoming.id, action: 'reject' } });
     hideIncoming();
-  });
+  }
+  // v33z WhatsApp jaisa swipe: sabz Receive button oopar swipe =
+  // receive, laal Reject button neeche swipe = reject. Button
+  // hilta rehta hai (wiggle). Press (click) bhi waisa hi chalta hai.
+  function swipeButton(id, dir, action) {
+    var el = document.getElementById(id);
+    var startY = null, dy = 0, dragged = false;
+    el.addEventListener('pointerdown', function (e) {
+      startY = e.clientY; dy = 0; dragged = false;
+      el.classList.add('mi-drag');
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (startY === null) return;
+      dy = e.clientY - startY;
+      if (Math.abs(dy) > 8) dragged = true;
+      var move = dir < 0 ? Math.min(0, Math.max(dy, -110)) : Math.max(0, Math.min(dy, 110));
+      el.style.transform = 'translateY(' + move + 'px)';
+    });
+    function up() {
+      if (startY === null) return;
+      var done = dir < 0 ? dy <= -64 : dy >= 64;
+      startY = null;
+      el.classList.remove('mi-drag');
+      el.style.transform = '';
+      if (done) { dragged = true; action(); }
+    }
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('click', function () { if (!dragged) action(); dragged = false; });
+  }
+  swipeButton('mi-inc-receive', -1, doReceive);
+  swipeButton('mi-inc-reject', 1, doReject);
   setInterval(function () {
     if (!token() || call) return;
     api('/api/call-invite').then(function (d) {
@@ -2247,6 +2316,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33y"></script>
+<script src="app.js?v=33z"></script>
 </body>
 </html>
