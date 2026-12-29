@@ -1240,11 +1240,7 @@ html{scrollbar-gutter:stable}
 .mi-inc .rej svg{transform:rotate(135deg)}
 .mi-inc .recv{background:#25d366}
 .mi-inc .rej{background:#d93025}
-#mi-incoming .mi-hint{color:#cfe8dc;margin:0 0 22px;font-size:15px}
 .mi-inc button{touch-action:none;-webkit-user-select:none;user-select:none;will-change:transform}
-@keyframes mi-wiggle{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
-.mi-inc .recv{animation:mi-wiggle 1.1s ease-in-out infinite}
-.mi-inc .recv.mi-drag{animation:none}
 </style>
 <div id="mi-call-screen" hidden>
   <div id="mi-call-head"></div>
@@ -1259,12 +1255,10 @@ html{scrollbar-gutter:stable}
 </div>
 <div id="mi-incoming" hidden>
   <div class="mi-avatar" id="mi-inc-avatar">AS</div>
-  <h2 id="mi-inc-name">Ali Salman ki call hai</h2>
-  <p id="mi-inc-type">Video call</p>
-  <p class="mi-hint">Receive ke liye sabz button oopar swipe karein, Reject ke liye laal button neeche swipe karein</p>
+  <h2 id="mi-inc-name">Ali Salman</h2>
   <div class="mi-inc-btns">
-    <div class="mi-inc"><button type="button" class="rej" id="mi-inc-reject" aria-label="Reject"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button><span>Reject</span></div>
-    <div class="mi-inc"><button type="button" class="recv" id="mi-inc-receive" aria-label="Receive"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button><span>Receive</span></div>
+    <div class="mi-inc"><button type="button" class="rej" id="mi-inc-reject" aria-label="Reject"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button></div>
+    <div class="mi-inc"><button type="button" class="recv" id="mi-inc-receive" aria-label="Receive"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button></div>
   </div>
 </div>
 <script>
@@ -1437,7 +1431,11 @@ html{scrollbar-gutter:stable}
   function handleSignal(sig) {
     if (!call) return;
     var from = sig.from;
-    if (sig.kind === 'bye') { dropPeer(from); delete call.knownPeers[from]; return; }
+    if (sig.kind === 'bye') {
+      dropPeer(from); delete call.knownPeers[from];
+      if (/^call-\d+$/.test(call.room)) endCall(false);
+      return;
+    }
     if (sig.kind === 'ready') {
       // Receiver room mein aa gaya hai: too-too band, aur offer
       // meri taraf se hai to foran (dobara) bhejo (v33z).
@@ -1600,6 +1598,12 @@ html{scrollbar-gutter:stable}
     call = null;
     screenEl.hidden = true;
     stopRing();
+    // Call khatam: app band rahe, dashboard na khule (Ali).
+    // Sirf tab jab call Receive karke app khuli thi.
+    if (window.__miFromCallAccept) {
+      window.__miFromCallAccept = false;
+      try { if (window.MrInsuranceApp && MrInsuranceApp.closeApp) MrInsuranceApp.closeApp(); } catch (e) {}
+    }
   }
 
   document.getElementById('mi-btn-end').addEventListener('click', function () { endCall(true); });
@@ -1720,8 +1724,7 @@ html{scrollbar-gutter:stable}
   function showIncoming(inv) {
     if (incoming && incoming.id === inv.id) return;
     incoming = inv;
-    document.getElementById('mi-inc-name').textContent = inv.fromName + ' ki call hai';
-    document.getElementById('mi-inc-type').textContent = (inv.type === 'voice' ? 'Voice' : 'Video') + ' call';
+    document.getElementById('mi-inc-name').textContent = inv.fromName;
     document.getElementById('mi-inc-avatar').textContent = initials(inv.fromName);
     incEl.hidden = false;
     startGhanti(inv.fromName === 'Ali Salman' ? 'Sir Ali Salman calling' : inv.fromName === 'Hassan Abbas (A.M)' ? 'Area Manager Hassan Abbas is calling' : inv.fromName + ' is calling');
@@ -1741,7 +1744,7 @@ html{scrollbar-gutter:stable}
   }
   // v33z WhatsApp jaisa swipe: sabz Receive button oopar swipe =
   // receive, laal Reject button neeche swipe = reject. Button
-  // hilta rehta hai (wiggle). Press (click) bhi waisa hi chalta hai.
+  // button saaf khara rehta hai, hilta nahi. Press bhi chalta hai.
   function swipeButton(id, dir, action) {
     var el = document.getElementById(id);
     var startY = null, dy = 0, dragged = false;
@@ -1772,7 +1775,7 @@ html{scrollbar-gutter:stable}
   swipeButton('mi-inc-receive', -1, doReceive);
   swipeButton('mi-inc-reject', 1, doReject);
   setInterval(function () {
-    if (!token() || call) return;
+    if (!token() || call || window.__miPendingAccept) return;
     api('/api/call-invite').then(function (d) {
       if (d.invite) showIncoming(d.invite);
       else if (incoming) hideIncoming();
@@ -1781,11 +1784,37 @@ html{scrollbar-gutter:stable}
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
     if (e.data && e.data.kind === 'call-cancel' && incoming) hideIncoming();
   });
-  // Notification dabakar aaye (?call=<srId>&type=video): invite poll
-  // se incoming screen khud aa jayegi; URL saaf kar do.
+  // v34a ASAL FIX: native Receive dabane par app ye link kholti
+  // hai (?call=<srId>&type=..&accept=1&invite=<id>&from=<naam>).
+  // Pehle ye sirf dashboard kholta tha aur incoming screen poll
+  // par chhod deta tha — doosra Receive dabana parta tha, aur
+  // browser mein SR login na ho to screen aati hi nahi thi,
+  // caller ki too-too chalti rehti thi. Ab accept=1 aate hi
+  // call seedhi join hoti hai, koi doosra button nahi.
   try {
     var q = new URLSearchParams(location.search);
-    if (q.get('call')) history.replaceState(null, '', location.pathname);
+    if (q.get('call')) {
+      var srId = q.get('call'), ctype = q.get('type') === 'voice' ? 'voice' : 'video';
+      var inviteId = parseInt(q.get('invite'), 10) || 0;
+      var fromName = q.get('from') || 'Ali Salman';
+      var autoAccept = q.get('accept') === '1';
+      history.replaceState(null, '', location.pathname);
+      if (autoAccept && /^\d+$/.test(srId)) {
+        window.__miPendingAccept = true;
+        window.__miFromCallAccept = true;
+        var tries = 0;
+        var acceptTimer = setInterval(function () {
+          tries++;
+          if (call) { window.__miPendingAccept = false; clearInterval(acceptTimer); return; }
+          if (!token()) { if (tries > 240) { window.__miPendingAccept = false; clearInterval(acceptTimer); } return; }
+          window.__miPendingAccept = false;
+          clearInterval(acceptTimer);
+          hideIncoming();
+          if (inviteId) api('/api/call-invite', { method: 'POST', body: { id: inviteId, action: 'accept' } });
+          startCall('call-' + srId, ctype, fromName, false);
+        }, 500);
+      }
+    }
   } catch (e) {}
 })();
 </script>
@@ -2316,6 +2345,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33z"></script>
+<script src="app.js?v=34a"></script>
 </body>
 </html>

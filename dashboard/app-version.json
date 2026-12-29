@@ -1,7 +1,7 @@
 {
   "apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk",
-  "notes": "Call Receive oopar swipe, Reject neeche swipe, hilta button. Receive ke baad call judna fix, too-too band. App v3.5.",
-  "versionCode": 26,
-  "versionName": "3.5",
-  "frontend": "33z"
+  "notes": "Call Receive fix: Receive dabate hi call seedhi judti hai, dashboard sirf nahi khulta. Screen par sirf caller ka naam. App v3.6.",
+  "versionCode": 27,
+  "versionName": "3.6",
+  "frontend": "34a"
 }
