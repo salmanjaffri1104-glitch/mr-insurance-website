@@ -1008,7 +1008,7 @@ html{scrollbar-gutter:stable}
 /* Taaza-code check (v31k): purani cache wali file chal rahi ho to
    khud taaza page le aao. app-version.json hamesha network se. */
 (function(){try{
-  var MINE='34t';
+  var MINE='34u';
   if(sessionStorage.getItem('mi-fresh')===MINE)return;
   if(location.search.indexOf('call=')>-1)return;
   fetch('app-version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
@@ -3173,7 +3173,7 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34t"></script>
+<script src="app.js?v=34u"></script>
 
 <!-- v34l PROFESSIONAL DESIGN (Ali 30 Dec): sirf design/size/CSS.
      Functionality code bilkul nahi chheda, app.js same hai. -->
