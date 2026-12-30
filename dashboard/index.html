@@ -1008,7 +1008,7 @@ html{scrollbar-gutter:stable}
 /* Taaza-code check (v31k): purani cache wali file chal rahi ho to
    khud taaza page le aao. app-version.json hamesha network se. */
 (function(){try{
-  var MINE='34s';
+  var MINE='34t';
   if(sessionStorage.getItem('mi-fresh')===MINE)return;
   if(location.search.indexOf('call=')>-1)return;
   fetch('app-version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
@@ -1727,7 +1727,11 @@ html{scrollbar-gutter:stable}
     var micOk = false, camOk = true;
     try { micOk = app.micPermission() === 'granted'; } catch (e) {}
     try { if (wantVideo && app.camPermission) camOk = app.camPermission() === 'granted'; } catch (e) {}
-    if (micOk && camOk) return Promise.resolve(true);
+    // v34t: mic Allow hai to call seedha aage barhe — camera
+    // band ho to neeche awaz par fallback hai. Pehle camera ki
+    // wajah se bhi yahan rukna parta tha aur Settings dialog
+    // call ke oopar khul jata tha, halanke mic Allow tha.
+    if (micOk) return Promise.resolve(true);
     // v34s (Ali 30 Dec 15:41): beech mein apna sabz button NAHI —
     // Receive dabate hi seedha Android ka asal neeche wala Allow
     // dialog aayega. Grant honay tak yahin ruko (Settings ja kar
@@ -1775,18 +1779,46 @@ html{scrollbar-gutter:stable}
   // jayegi (neeche poll). Dobara call/Receive par asal Allow
   // dialog phir seedha aayega.
   var micFailTimer = null;
-  function micFailScreen(retry) {
+  // v34t (Ali 30 Dec 18:44): Settings mein Camera/Microphone/
+  // Notifications sab Allowed hain, phir bhi har nakami par
+  // "mic band hai" likha aata tha — asal error chhupa rehta tha.
+  // Ab asal wajah screen par wazeh hogi, taake pata chale masla
+  // ijazat ka hai, mic busy hai, ya kuch aur.
+  function micErrorText(err) {
+    var name = (err && err.name) || 'Error';
+    var app = window.MrInsuranceApp, granted = false;
+    try { granted = !!(app && app.micPermission && app.micPermission() === 'granted'); } catch (e) {}
+    if (name === 'NotAllowedError' && granted)
+      return 'Mic Allow hai, magar app ke andar mic nahi mila. App band karke dobara kholein, phir call karein.';
+    if (name === 'NotAllowedError')
+      return 'Mic ki ijazat nahi mili — neeche asal Allow aaye to Allow dabayein.';
+    if (name === 'NotReadableError' || name === 'AbortError')
+      return 'Mic is waqt kisi aur app ya call mein istemal ho raha hai. Doosri call/recording band karke dobara koshish karein.';
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError')
+      return 'Phone mein mic nahi mila.';
+    if (name === 'OverconstrainedError')
+      return 'Mic ki setting is phone par nahi chali.';
+    if (name === 'SecurityError')
+      return 'Mic is page par nahi khul sakta.';
+    return 'Mic nahi khula.';
+  }
+  function micFailScreen(retry, err) {
     call = null;
-    subEl.textContent = 'Mic band hai — Allow ke baghair call nahi judegi';
+    var name = (err && err.name) || '';
+    subEl.textContent = 'Mic nahi khula' + (name ? ' (' + name + ')' : '');
     gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
-      '<div style="color:#aebac1;font-size:16px;line-height:1.5">Wapas ja kar call dobara karein,<br>neeche asal Allow aa jayega.</div>' +
-      '<div style="margin-top:16px"><button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Wapas</button></div></div>';
+      '<div style="color:#e9edef;font-size:16px;line-height:1.5">' + micErrorText(err) + '</div>' +
+      (name ? '<div style="color:#8696a0;font-size:13px;margin-top:10px">Error: ' + name + '</div>' : '') +
+      '<div style="margin-top:18px"><button type="button" id="mi-mic-retry" style="background:#00a884;color:#fff;border:none;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Dobara koshish karein</button></div>' +
+      '<div style="margin-top:12px"><button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Wapas</button></div></div>';
     var done = false;
     function go() {
       if (done) return; done = true;
       if (micFailTimer) { clearInterval(micFailTimer); micFailTimer = null; }
       retry();
     }
+    var rt = document.getElementById('mi-mic-retry');
+    if (rt) rt.addEventListener('click', function () { micRetry(go); });
     var bk = document.getElementById('mi-mic-back');
     if (bk) bk.addEventListener('click', function () {
       done = true;
@@ -1818,25 +1850,46 @@ html{scrollbar-gutter:stable}
     gridEl.innerHTML = '';
     screenEl.hidden = false;
     var wantVideo = type !== 'voice';
-    var audioOpt = HD_AUDIO;
+    // v34t: mic lene ki seedhi. Permission Allowed honay ke
+    // bawajood WebView mein HD constraints (48kHz/echo cancel)
+    // ya mic busy honay par getUserMedia NotReadable/Abort de
+    // deta tha aur screen seedha "mic band" keh deti thi.
+    // Ab aik aik karke saada setting tak jao, busy ho to ruk
+    // kar dobara koshish karo — call judni chahiye.
+    function getLocalMedia() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+        return Promise.reject(Object.assign(new Error('mic'), { name: 'SecurityError' }));
+      var steps = [];
+      if (wantVideo) steps.push({ audio: HD_AUDIO, video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+      steps.push({ audio: HD_AUDIO, video: false });
+      steps.push({ audio: true, video: false });
+      steps.push({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+      var lastErr = null;
+      function attempt(i) {
+        if (i >= steps.length) return Promise.reject(lastErr);
+        return navigator.mediaDevices.getUserMedia(steps[i]).then(function (stream) {
+          if (wantVideo && !steps[i].video) {
+            wantVideo = false;
+            toast('Camera nahi mila — sirf awaz par call jud rahi hai.');
+          }
+          return stream;
+        }).catch(function (err) {
+          lastErr = err;
+          var busy = err && (err.name === 'NotReadableError' || err.name === 'AbortError');
+          var wait = busy ? 900 : 0;
+          return new Promise(function (r) { setTimeout(r, wait); }).then(function () {
+            return attempt(i + 1);
+          });
+        });
+      }
+      return attempt(0);
+    }
+    var gotStream = null;
     ensureCallPermission(wantVideo).then(function (permOk) {
       if (!permOk) throw Object.assign(new Error('mic'), { name: 'NotAllowedError' });
-      return navigator.mediaDevices.getUserMedia({
-      audio: audioOpt,
-        video: wantVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false
-      });
-    }).catch(function (err) {
-      // Camera na mile (ijazat/busy) to call receive phir bhi ho:
-      // sirf awaz par jud jao.
-      if (!wantVideo) throw err;
-      wantVideo = false;
-      toast('Camera nahi mila — sirf awaz par call jud rahi hai.');
-      return navigator.mediaDevices.getUserMedia({ audio: audioOpt, video: false });
-    }).catch(function (err) {
-      if (err && err.name === 'OverconstrainedError')
-        return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      throw err;
+      return getLocalMedia();
     }).then(function (stream) {
+      gotStream = stream;
       call = { room: room, type: type, stream: stream, peers: {}, knownPeers: {}, orphanIce: {},
                lastSignal: 0, me: '', myName: '', joinedAt: Date.now(), seenFirstPoll: false, timers: [] };
       headEl.textContent = title;
@@ -1876,10 +1929,25 @@ html{scrollbar-gutter:stable}
         pollLoop();
       });
     }).catch(function (err) {
-      // v34g: mic na mile to dashboard par phenkne ke bajaye
-      // call screen par wazeh button — dabate hi ijazat dobara
-      // mangi jayegi (browser prompt isi tap par aata hai).
-      micFailScreen(function () { startCall(room, type, title, ring); });
+      // v34t: mic mil chuka ho aur us ke baad server/presence
+      // par error aaye to wo "mic band" NAHI hai — pehle yehi
+      // ghalat likha aata tha aur stream band na honay se mic
+      // busy reh jata tha, agli koshish bhi fail hoti thi.
+      if (gotStream) {
+        try { gotStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        call = null; callStarting = false;
+        subEl.textContent = 'Call server se rabta nahi hua';
+        gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
+          '<div style="color:#e9edef;font-size:16px;line-height:1.5">Mic mil gaya tha, magar call server se rabta nahi hua. Internet check karke dobara koshish karein.</div>' +
+          '<div style="margin-top:18px"><button type="button" id="mi-mic-retry" style="background:#00a884;color:#fff;border:none;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Dobara koshish karein</button></div>' +
+          '<div style="margin-top:12px"><button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Wapas</button></div></div>';
+        var rt2 = document.getElementById('mi-mic-retry');
+        if (rt2) rt2.addEventListener('click', function () { startCall(room, type, title, ring); });
+        var bk2 = document.getElementById('mi-mic-back');
+        if (bk2) bk2.addEventListener('click', function () { screenEl.hidden = true; stopRing(); });
+        return;
+      }
+      micFailScreen(function () { startCall(room, type, title, ring); }, err);
     });
   }
 
@@ -2402,8 +2470,8 @@ html{scrollbar-gutter:stable}
       }).then(function (d) {
         if (!d.ok) { toast('Client call nahi judi — ' + (d.error || 'dobara koshish karein')); endCall(false); }
       });
-    }).catch(function () {
-      micFailScreen(function () { acceptClientCall(inv); });
+    }).catch(function (err) {
+      micFailScreen(function () { acceptClientCall(inv); }, err);
     });
   }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
@@ -3105,7 +3173,7 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34s"></script>
+<script src="app.js?v=34t"></script>
 
 <!-- v34l PROFESSIONAL DESIGN (Ali 30 Dec): sirf design/size/CSS.
      Functionality code bilkul nahi chheda, app.js same hai. -->
