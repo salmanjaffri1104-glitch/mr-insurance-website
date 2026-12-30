@@ -569,7 +569,11 @@
   function updatePushButton() {
     var btn = $('push-btn'), st = $('push-status');
     var on = pushSupported() && Notification.permission === 'granted' && pushSetupDone;
-    if (btn) btn.hidden = on || isAndroidChrome();
+    // v34o: permission hamesha ke liye mana ho to button dabane se
+    // kuch nahi hota tha aur bara button oopar atka rehta tha.
+    // Ab button sirf tab dikhe jab asal mein ON ho sakay.
+    if (btn) btn.hidden = on || isAndroidChrome() ||
+      (pushSupported() && Notification.permission === 'denied');
     if (!st) return;
     if (window.MrInsuranceApp) {
       var bridgeStatus = '';
@@ -610,7 +614,14 @@
   async function subscribePush() {
     var reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
     if (reg.update) reg.update().catch(function () {});
-    await navigator.serviceWorker.ready;
+    // v34o: serviceWorker.ready kabhi atak jaye to button hamesha
+    // ke liye ruk jata tha — 8 second baad wazeh error do.
+    await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise(function (_, reject) {
+        setTimeout(function () { reject(new Error('der lag gayi, page refresh karke dobara dabayein.')); }, 8000);
+      })
+    ]);
     var sub = await reg.pushManager.getSubscription();
     if (!sub) {
       sub = await reg.pushManager.subscribe({
@@ -710,7 +721,14 @@
     updatePushButton();
   }
 
+  var permAskedAtStart = false;
   function showApp() {
+    if (!permAskedAtStart) {
+      permAskedAtStart = true;
+      setTimeout(function () {
+        try { if (window.MrInsuranceApp && MrInsuranceApp.requestCallPermissions) MrInsuranceApp.requestCallPermissions(); } catch (e) {}
+      }, 600);
+    }
     $('login-screen').hidden = true;
     // Inline hide: works even if the browser still holds an old styles.css
     // in cache (its display:flex used to override the [hidden] attribute).
@@ -732,7 +750,13 @@
     try {
       await loadAll();
       showApp();
-      setTimeout(function () { setupPush(false); }, 1500);
+      // v34p (Ali 30 Dec): app start par hi notification+mic+camera
+      // Allow mang lo (app ke asal dialog se), call ke waqt koi
+      // Allow screen na aaye. APK nahi badla, purana bridge hai.
+      setTimeout(function () {
+        try { if (window.MrInsuranceApp && MrInsuranceApp.requestCallPermissions) MrInsuranceApp.requestCallPermissions(); } catch (e) {}
+        setupPush(false);
+      }, 800);
     } catch (e) {
       if (e.message !== 'unauthorized' &&
           !(isNetworkErr(e) && cacheLoad('dashboard') && cacheLoad('clients'))) toast(e.message);
@@ -1776,6 +1800,7 @@
     } else if (caption) {
       items.push({ action: 'copy', icon: WA_ICON.copy, label: 'Copy karein' });
     }
+    items.push({ action: 'forward', icon: WA_ICON.send, label: 'Forward karein' });
     items.push({ action: 'delete', icon: WA_ICON.trash, label: 'Delete', danger: true });
     return items;
   }
@@ -1806,6 +1831,32 @@
     var menu = $('wa-msg-menu');
     if (menu) menu.hidden = true;
     state.inboxMsgMenuId = null;
+  }
+
+  // Forward (Ali 30 Dec): chat chunein, message wahan chala jaye.
+  function openWaForward(m) {
+    var old = $('wa-forward-box'); if (old) old.remove();
+    var box = document.createElement('div');
+    box.id = 'wa-forward-box';
+    box.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+    var rows = (state.conversations || []).slice(0, 30).map(function (c) {
+      var nm = c.clientName || c.name || c.waId;
+      return '<button type="button" data-fwd-to="' + esc(c.waId) + '" style="display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid #eee;padding:13px 16px;font-size:15px;cursor:pointer">' + esc(nm) + '</button>';
+    }).join('');
+    box.innerHTML = '<div style="background:#fff;border-radius:16px;width:min(92vw,380px);max-height:80vh;overflow:auto">' +
+      '<div style="padding:14px 16px;font-weight:700;font-size:16px">Forward karein — chat chunein</div>' + rows +
+      '<button type="button" id="wa-fwd-cancel" style="display:block;width:100%;background:none;border:none;padding:13px;font-size:15px;color:#c62828;cursor:pointer">Band karein</button></div>';
+    document.body.appendChild(box);
+    box.addEventListener('click', async function (ev) {
+      if (ev.target === box || ev.target.id === 'wa-fwd-cancel') { box.remove(); return; }
+      var b = ev.target.closest('[data-fwd-to]'); if (!b) return;
+      box.remove();
+      try {
+        await api('/api/wa-forward', { method: 'POST', tries: 2, timeoutMs: 20000, body: { messageId: m.id, to: b.dataset.fwdTo } });
+        toast('Forward ho gaya.');
+        pollInbox();
+      } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
+    });
   }
 
   function threadMeta(msgs) {
@@ -2296,7 +2347,7 @@
     if (token) headers['Authorization'] = 'Bearer ' + token;
     // Voice/file send dono route par (26 Dec 2026): pehla route
     // 405 de to doosra lazmi try ho, warna voice ruk jata hai.
-    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 1, true, 30000); // voice/file upload ko 30 second (28 Dec 2026: 8 second par voice ruk jata tha)
+    var res = await fetchApi(path, { method: 'POST', headers: headers, body: formData }, 3, true, 30000); // voice/file upload ko 30 second (28 Dec 2026: 8 second par voice ruk jata tha)
     if (res.status === 401) { showLogin('Session khatam ho gaya — dobara login karein.'); throw new Error('unauthorized'); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -2374,6 +2425,7 @@
       body: text || file.name, mediaName: file.name, mediaMime: file.type,
       localBlob: file,
     } : { type: 'text', body: text });
+    temp.clientMsgId = 'c' + Date.now() + Math.random().toString(36).slice(2, 9);
     var focusBox = $('wa-composer-text');
     if (focusBox) focusBox.focus();
     try {
@@ -2382,9 +2434,10 @@
         fd.append('to', to);
         fd.append('caption', text);
         fd.append('file', file, file.name);
+        fd.append('clientMsgId', temp.clientMsgId);
         await apiForm('/api/wa-reply-media', fd);
       } else {
-        await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
+        await api('/api/wa-reply', { method: 'POST', tries: 3, timeoutMs: 20000, body: { to: to, text: text, clientMsgId: temp.clientMsgId } });
       }
       markOptimisticSent(temp);
       state.inboxScrollBottom = true;
@@ -2958,6 +3011,7 @@
       fd.append('to', to);
       fd.append('caption', '');
       fd.append('file', blob, 'voice-message.' + recordExt(type));
+      fd.append('clientMsgId', 'c' + Date.now() + Math.random().toString(36).slice(2, 9));
       await apiForm('/api/wa-reply-media', fd);
       markOptimisticSent(temp);
       state.inboxScrollBottom = true;
@@ -3565,6 +3619,8 @@
           var copyBody = String(actMsg.body || '')
             .replace(/\[(image|video|audio|document|sticker)\]/g, '').trim();
           copyWaText(copyBody || String(actMsg.body || ''));
+        } else if (action === 'forward') {
+          openWaForward(actMsg);
         } else if (action === 'copy-link') {
           var linkMatch = String(actMsg.body || '').match(/https?:\/\/\S+/);
           var coords = String(actMsg.body || '').match(/\((-?[\d.]+),\s*(-?[\d.]+)\)/);
@@ -3666,7 +3722,7 @@
         var text = inp ? inp.value.trim() : '';
         if (!text) { toast('Pehle jawab likhein.'); return; }
         try {
-          await api('/api/wa-reply', { method: 'POST', body: { to: to, text: text } });
+          await api('/api/wa-reply', { method: 'POST', tries: 3, timeoutMs: 20000, body: { to: to, text: text, clientMsgId: temp.clientMsgId } });
           toast('Jawab bhej diya.');
           await loadInbox();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }

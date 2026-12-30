@@ -1493,6 +1493,14 @@ html{scrollbar-gutter:stable}
 
   /* ---------- call state ---------- */
   var call = null; // {room, type, title, me, myName, stream, peers:{}, lastSignal, timers:[]}
+  // v34p (Ali 30 Dec): Receive dabane ke baad mic ijazat mein
+  // waqt lagta hai aur tab tak call=null rehta tha — incoming
+  // poll wohi bajti call dobara oopar le aata tha, Receive phir
+  // dabana parta tha aur call atak jati thi. Ab: call judne ki
+  // koshish shuru hote hi callStarting=true, aur jis invite par
+  // Receive dab gaya wo dobara kabhi nahi dikhegi.
+  var callStarting = false;
+  var handledInvites = {};
   var myInviteId = null; // meri bheji bajti call (kaatun to SR ghanti band)
   var screenEl = document.getElementById('mi-call-screen');
   var gridEl = document.getElementById('mi-call-grid');
@@ -1738,10 +1746,11 @@ html{scrollbar-gutter:stable}
   }
   function startCall(room, type, title, ring) {
     if (call) { toast('Pehle wali call band karein.'); return; }
+    callStarting = true; // v34p: poll ab incoming dobara nahi layega
     // v34g: call screen mic se PEHLE kholo — mic ijazat na mile
     // to bhi screen yahin rahe, dashboard par wapas na jaye.
     headEl.textContent = title;
-    subEl.textContent = 'Mic ki ijazat… Allow dabayein';
+    subEl.textContent = 'Call lag rahi hai…';
     gridEl.innerHTML = '';
     screenEl.hidden = false;
     var wantVideo = type !== 'voice';
@@ -1807,18 +1816,16 @@ html{scrollbar-gutter:stable}
       // call screen par wazeh button — dabate hi ijazat dobara
       // mangi jayegi (browser prompt isi tap par aata hai).
       call = null;
-      subEl.textContent = 'Mic ki ijazat nahi mili';
+      subEl.textContent = 'Mic band hai — app dobara khol kar Allow karein';
       gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
-        '<p style="color:#d7e8df;font-size:17px;margin:0 0 18px">Call ke liye mic zaroori hai.<br>Neeche wala button dabayein, phir Allow karein.</p>' +
-        '<button type="button" id="mi-mic-retry" style="background:#25d366;color:#fff;border:none;border-radius:999px;padding:16px 34px;font-size:18px;font-weight:700;cursor:pointer">Mic Allow karein</button><br><button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;margin-top:14px;cursor:pointer">Wapas</button></div>';
-      var rb = document.getElementById('mi-mic-retry');
-      if (rb) rb.addEventListener('click', function () { micRetry(function () { startCall(room, type, title, ring); }); });
+        '<button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Wapas</button></div>';
       var bk = document.getElementById('mi-mic-back');
-      if (bk) bk.addEventListener('click', function () { screenEl.hidden = true; stopRing(); });
+      if (bk) bk.addEventListener('click', function () { callStarting = false; screenEl.hidden = true; stopRing(); });
     });
   }
 
   function endCall(notify) {
+    callStarting = false;
     if (!call) { stopRing(); screenEl.hidden = true; document.getElementById('mi-bg-panel').hidden = true; return; }
     var room = call.room;
     // Call kaati aur SR ne abhi Receive nahi kiya: cancel bhejo,
@@ -1852,7 +1859,7 @@ html{scrollbar-gutter:stable}
   // ✕: call band karke dashboard par wapas (mic-fail halat mein bhi).
   document.getElementById('mi-call-close-btn').addEventListener('click', function () {
     document.getElementById('mi-bg-panel').hidden = true;
-    if (call) endCall(true); else { stopRing(); screenEl.hidden = true; }
+    if (call) endCall(true); else { callStarting = false; stopRing(); screenEl.hidden = true; }
   });
   document.getElementById('mi-btn-mic').addEventListener('click', function () {
     if (!call) return;
@@ -2194,6 +2201,9 @@ html{scrollbar-gutter:stable}
   var incoming = null; // {id, room, fromName, type}
   var incEl = document.getElementById('mi-incoming');
   function showIncoming(inv) {
+    // v34p: jis call par Receive dab gaya, ya call jud rahi hai,
+    // wo incoming screen dobara kabhi na aaye.
+    if (call || callStarting || handledInvites[inv.id]) return;
     if (incoming && incoming.id === inv.id) return;
     incoming = inv;
     document.getElementById('mi-inc-name').textContent = inv.fromName;
@@ -2202,13 +2212,23 @@ html{scrollbar-gutter:stable}
     startGhanti(inv.fromName === 'Ali Salman' ? 'Sir Ali Salman calling' : inv.fromName === 'Hassan Abbas (A.M)' ? 'Area Manager Hassan Abbas is calling' : inv.fromName + ' is calling');
   }
   function hideIncoming() { incoming = null; incEl.hidden = true; stopGhanti(); }
+  // v34p: accept server tak lazmi pahunche — aik dafa fail ho to
+  // dobara koshish, warna invite 'ringing' rehta aur poll wohi
+  // call dobara le aata tha.
+  function acceptInvite(id, tries) {
+    api('/api/call-invite', { method: 'POST', body: { id: id, action: 'accept' } })
+      .catch(function () {
+        if ((tries || 0) < 3) setTimeout(function () { acceptInvite(id, (tries || 0) + 1); }, 1500);
+      });
+  }
   function doReceive() {
-    if (!incoming) return;
+    if (!incoming || handledInvites[incoming.id]) return;
     var inv = incoming;
+    handledInvites[inv.id] = true;
     hideIncoming();
     if (inv.clientCall) { acceptClientCall(inv); return; }
+    acceptInvite(inv.id);
     startCall(inv.room, inv.type, inv.fromName, false);
-    api('/api/call-invite', { method: 'POST', body: { id: inv.id, action: 'accept' } });
   }
   function doReject() {
     if (!incoming) return;
@@ -2255,7 +2275,7 @@ html{scrollbar-gutter:stable}
   // har 2 second. Tab wapas khulte hi foran check.
   var incPollTimer = null;
   function incPoll() {
-    if (token() && !call && !window.__miPendingAccept) {
+    if (token() && !call && !callStarting && !window.__miPendingAccept) {
       api('/api/call-invite').then(function (d) {
         if (d.invite) showIncoming(d.invite);
         else if (d.clientCall) showIncoming(d.clientCall);
@@ -2276,8 +2296,9 @@ html{scrollbar-gutter:stable}
   // v34g client WhatsApp call: Receive par SDP answer bana kar
   // worker ko bhejo, worker Meta ko pre_accept + accept karta hai.
   function acceptClientCall(inv) {
+    callStarting = true;
     headEl.textContent = inv.fromName;
-    subEl.textContent = 'Mic ki ijazat… Allow dabayein';
+    subEl.textContent = 'Call lag rahi hai…';
     gridEl.innerHTML = '';
     screenEl.hidden = false;
     ensureCallPermission(false).then(function (permOk) {
@@ -2324,14 +2345,11 @@ html{scrollbar-gutter:stable}
       });
     }).catch(function () {
       call = null;
-      subEl.textContent = 'Mic ki ijazat nahi mili';
+      subEl.textContent = 'Mic band hai — app dobara khol kar Allow karein';
       gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
-        '<p style="color:#d7e8df;font-size:17px;margin:0 0 18px">Call ke liye mic zaroori hai.<br>Neeche wala button dabayein, phir Allow karein.</p>' +
-        '<button type="button" id="mi-mic-retry" style="background:#25d366;color:#fff;border:none;border-radius:999px;padding:16px 34px;font-size:18px;font-weight:700;cursor:pointer">Mic Allow karein</button><br><button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;margin-top:14px;cursor:pointer">Wapas</button></div>';
-      var rb = document.getElementById('mi-mic-retry');
-      if (rb) rb.addEventListener('click', function () { micRetry(function () { acceptClientCall(inv); }); });
+        '<button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Wapas</button></div>';
       var bk = document.getElementById('mi-mic-back');
-      if (bk) bk.addEventListener('click', function () { screenEl.hidden = true; stopRing(); });
+      if (bk) bk.addEventListener('click', function () { callStarting = false; screenEl.hidden = true; stopRing(); });
     });
   }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
@@ -2362,8 +2380,9 @@ html{scrollbar-gutter:stable}
           if (!token()) { if (tries > 240) { window.__miPendingAccept = false; clearInterval(acceptTimer); } return; }
           window.__miPendingAccept = false;
           clearInterval(acceptTimer);
+          if (inviteId) handledInvites[inviteId] = true;
           hideIncoming();
-          if (inviteId) api('/api/call-invite', { method: 'POST', body: { id: inviteId, action: 'accept' } });
+          if (inviteId) acceptInvite(inviteId);
           startCall('call-' + srId, ctype, fromName, false);
         }, 500);
       }
@@ -3032,7 +3051,7 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34n"></script>
+<script src="app.js?v=34p"></script>
 
 <!-- v34l PROFESSIONAL DESIGN (Ali 30 Dec): sirf design/size/CSS.
      Functionality code bilkul nahi chheda, app.js same hai. -->
@@ -3186,6 +3205,9 @@ main{max-width:1060px;padding:18px 16px 40px}
   .mi-round{width:54px;height:54px}
   #mi-call-head{font-size:16px}
 }
+/* v34p: notification wala likha/button chhota, oopar bara na lage */
+.push-status{font-size:11px!important;line-height:1.3}
+#push-btn{font-size:11.5px!important;padding:4px 10px!important;min-height:24px!important}
 </style>
 </body>
 </html>
