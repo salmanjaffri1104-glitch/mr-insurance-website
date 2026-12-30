@@ -1008,7 +1008,7 @@ html{scrollbar-gutter:stable}
 /* Taaza-code check (v31k): purani cache wali file chal rahi ho to
    khud taaza page le aao. app-version.json hamesha network se. */
 (function(){try{
-  var MINE='34q';
+  var MINE='34s';
   if(sessionStorage.getItem('mi-fresh')===MINE)return;
   if(location.search.indexOf('call=')>-1)return;
   fetch('app-version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
@@ -1609,7 +1609,15 @@ html{scrollbar-gutter:stable}
       stopRing(); call.peerSeen = true;
       if (shouldOffer(from)) {
         var re = call.peers[from] || makePeer(from, sig.payload.name || from, false);
-        if (re.pc.connectionState !== 'connected') offerNow(re, from, !!re.lastOfferAt);
+        // v34r: ICE 'checking' chal raha ho to har ready par
+        // ICE-restart offer connection tor deta tha — slow network
+        // par call judti hi nahi thi, loop chalta rehta tha.
+        // Dobara offer sirf fail/disconnect par ya 15s baad.
+        var ice = re.pc.iceConnectionState;
+        if (re.pc.connectionState !== 'connected' &&
+            (!re.lastOfferAt || ice === 'failed' || ice === 'disconnected' ||
+             Date.now() - re.lastOfferAt > 15000))
+          offerNow(re, from, !!re.lastOfferAt);
       }
       return;
     }
@@ -1679,10 +1687,15 @@ html{scrollbar-gutter:stable}
         var e = call.peers[k];
         if (e.pc.connectionState === 'connected') return;
         if (shouldOffer(k) && Date.now() - e.createdAt > 5000 &&
-            Date.now() - e.lastOfferAt > 5000) {
+            Date.now() - e.lastOfferAt > 5000 &&
+            (e.pc.iceConnectionState === 'failed' ||
+             e.pc.iceConnectionState === 'disconnected' ||
+             Date.now() - e.lastOfferAt > 15000)) {
           offerNow(e, k, true); // ICE restart offer dobara
         } else if (!shouldOffer(k) && Date.now() - (e.lastReadyAt || 0) > 5000 &&
-            Date.now() - e.createdAt > 5000) {
+            Date.now() - e.createdAt > 5000 &&
+            (!e.remoteSet || e.pc.iceConnectionState === 'failed' ||
+             e.pc.iceConnectionState === 'disconnected')) {
           e.lastReadyAt = Date.now();
           sendSignal(k, 'ready', { name: call.myName }); // offer phir mangwao
         }
@@ -1692,7 +1705,10 @@ html{scrollbar-gutter:stable}
       Object.keys(call.knownPeers).forEach(function (k) {
         if (!call.peers[k]) {
           if (shouldOffer(k)) makePeer(k, k, true);
-          else sendSignal(k, 'ready', { name: call.myName });
+          else if (Date.now() - (call.lastReadyAt || 0) > 5000) {
+            call.lastReadyAt = Date.now();
+            sendSignal(k, 'ready', { name: call.myName });
+          }
         }
       });
       call.seenFirstPoll = true;
@@ -1712,6 +1728,11 @@ html{scrollbar-gutter:stable}
     try { micOk = app.micPermission() === 'granted'; } catch (e) {}
     try { if (wantVideo && app.camPermission) camOk = app.camPermission() === 'granted'; } catch (e) {}
     if (micOk && camOk) return Promise.resolve(true);
+    // v34s (Ali 30 Dec 15:41): beech mein apna sabz button NAHI —
+    // Receive dabate hi seedha Android ka asal neeche wala Allow
+    // dialog aayega. Grant honay tak yahin ruko (Settings ja kar
+    // Allow karke wapas aane ka poora waqt), koi apni screen nahi.
+    try { subEl.textContent = 'Mic ki ijazat — neeche Allow dabayein'; } catch (e) {}
     try {
       if (app.requestCallPermissions) app.requestCallPermissions();
       else if (app.requestMic) app.requestMic();
@@ -1725,7 +1746,7 @@ html{scrollbar-gutter:stable}
         // Mic mil gaya to call jud sakti hai; camera na mile to
         // awaz par jud jayegi (neeche fallback hai).
         if (ok) { clearInterval(t); resolve(true); }
-        else if (n > 60) { clearInterval(t); resolve(false); } // 30s
+        else if (n > 240) { clearInterval(t); resolve(false); } // 120s: Allow/Settings ka poora waqt, sabz screen nahi
       }, 500);
     });
   }
@@ -1740,11 +1761,52 @@ html{scrollbar-gutter:stable}
       var t = setInterval(function () {
         n++;
         if (app.micPermission() === 'granted') { clearInterval(t); again(); }
-        else if (n > 40) clearInterval(t); // 20s: button phir dabayein
+        else if (n > 240) clearInterval(t); // 120s: Settings se Allow karke wapas aane ka waqt
       }, 500);
       return;
     }
     again();
+  }
+  // v34s (Ali 30 Dec 15:41): sabz 'Mic Allow karein' button
+  // HATA diya — apna button beech mein nahi aayega. Asal Allow
+  // dialog Receive/app-start par seedha aata hai
+  // (ensureCallPermission). Yahan sirf halat likhi hai aur
+  // Wapas hai; mic kahin se Allow ho jaye to call khud jud
+  // jayegi (neeche poll). Dobara call/Receive par asal Allow
+  // dialog phir seedha aayega.
+  var micFailTimer = null;
+  function micFailScreen(retry) {
+    call = null;
+    subEl.textContent = 'Mic band hai — Allow ke baghair call nahi judegi';
+    gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
+      '<div style="color:#aebac1;font-size:16px;line-height:1.5">Wapas ja kar call dobara karein,<br>neeche asal Allow aa jayega.</div>' +
+      '<div style="margin-top:16px"><button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Wapas</button></div></div>';
+    var done = false;
+    function go() {
+      if (done) return; done = true;
+      if (micFailTimer) { clearInterval(micFailTimer); micFailTimer = null; }
+      retry();
+    }
+    var bk = document.getElementById('mi-mic-back');
+    if (bk) bk.addEventListener('click', function () {
+      done = true;
+      if (micFailTimer) { clearInterval(micFailTimer); micFailTimer = null; }
+      callStarting = false; screenEl.hidden = true; stopRing();
+    });
+    // Allow kahin se bhi ho jaye (Settings/banner) to call khud
+    // jud jaye — 120 second tak har second check.
+    var app = window.MrInsuranceApp;
+    if (app && app.micPermission && app.micPermission() !== 'granted') {
+      var n = 0;
+      if (micFailTimer) clearInterval(micFailTimer);
+      micFailTimer = setInterval(function () {
+        n++;
+        var ok = false;
+        try { ok = app.micPermission() === 'granted'; } catch (e) {}
+        if (ok) go();
+        else if (n > 120) { clearInterval(micFailTimer); micFailTimer = null; }
+      }, 1000);
+    }
   }
   function startCall(room, type, title, ring) {
     if (call) { toast('Pehle wali call band karein.'); return; }
@@ -1817,12 +1879,7 @@ html{scrollbar-gutter:stable}
       // v34g: mic na mile to dashboard par phenkne ke bajaye
       // call screen par wazeh button — dabate hi ijazat dobara
       // mangi jayegi (browser prompt isi tap par aata hai).
-      call = null;
-      subEl.textContent = 'Mic band hai — app dobara khol kar Allow karein';
-      gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
-        '<button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Wapas</button></div>';
-      var bk = document.getElementById('mi-mic-back');
-      if (bk) bk.addEventListener('click', function () { callStarting = false; screenEl.hidden = true; stopRing(); });
+      micFailScreen(function () { startCall(room, type, title, ring); });
     });
   }
 
@@ -2183,7 +2240,7 @@ html{scrollbar-gutter:stable}
     mineTimer = setInterval(function () {
       tries++;
       if (!call) { clearInterval(mineTimer); mineTimer = null; return; }
-      if (tries > 30) { // ~45 second na uthi: kaat do, missed call jayegi (v33x)
+      if (tries > 60) { // ~90 second (v34r: receiver mic Allow kare to waqt mile) na uthi: kaat do, missed call jayegi (v33x)
         clearInterval(mineTimer); mineTimer = null;
         if (myInviteId && !(call && call.peerSeen)) { toast('Call nahi uthi — missed call bhej di hai.'); endCall(true); }
         return;
@@ -2346,12 +2403,7 @@ html{scrollbar-gutter:stable}
         if (!d.ok) { toast('Client call nahi judi — ' + (d.error || 'dobara koshish karein')); endCall(false); }
       });
     }).catch(function () {
-      call = null;
-      subEl.textContent = 'Mic band hai — app dobara khol kar Allow karein';
-      gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
-        '<button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;cursor:pointer">Wapas</button></div>';
-      var bk = document.getElementById('mi-mic-back');
-      if (bk) bk.addEventListener('click', function () { callStarting = false; screenEl.hidden = true; stopRing(); });
+      micFailScreen(function () { acceptClientCall(inv); });
     });
   }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
@@ -3053,7 +3105,7 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34q"></script>
+<script src="app.js?v=34s"></script>
 
 <!-- v34l PROFESSIONAL DESIGN (Ali 30 Dec): sirf design/size/CSS.
      Functionality code bilkul nahi chheda, app.js same hai. -->

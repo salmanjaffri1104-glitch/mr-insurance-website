@@ -722,28 +722,28 @@
   }
 
   var permAskedAtStart = false;
-  // v34q: mic band ho to dashboard par wazeh button — dabate hi
-  // asal Allow dialog / Settings khule. Granted ho to kuch nahi.
+  // v34q/v34r: mic band ho to dashboard par wazeh laal button —
+  // dabate hi asal Allow dialog / Settings khule. Granted ho to
+  // kuch nahi. v34r ASAL KAMI: banner sirf pehli showApp par
+  // check hota tha — app resume honay par page reload nahi hota,
+  // is liye banner aata hi nahi tha aur mic band reh jata tha.
+  // Ab har showApp, har visibility/focus aur har 15 second check.
   function micBanner() {
+    // v34s (Ali 30 Dec 15:41): apna laal/sabz button beech mein
+    // NAHI. App khulte hi seedha Android ka asal Allow dialog
+    // aata hai (showApp), aur call Receive par bhi seedha wahi
+    // aata hai. Purana banner kahin atka ho to hata do, naya
+    // kabhi na banao.
     try {
-      var app = window.MrInsuranceApp;
-      if (!app || !app.micPermission || app.micPermission() === 'granted') return;
-      if (document.getElementById('mi-mic-banner')) return;
-      var b = document.createElement('button');
-      b.id = 'mi-mic-banner'; b.type = 'button';
-      b.textContent = 'Mic band hai — yahan dabakar Allow karein, warna call nahi judegi';
-      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:9999;background:#c62828;color:#fff;border:none;border-radius:999px;padding:14px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer';
-      b.onclick = function () {
-        try { if (app.requestCallPermissions) app.requestCallPermissions(); else if (app.requestMic) app.requestMic(); } catch (e) {}
-        var n = 0, t = setInterval(function () {
-          n++;
-          if (app.micPermission() === 'granted') { clearInterval(t); b.remove(); toast('Mic Allow ho gaya — ab call jud jayegi.'); }
-          else if (n > 60) clearInterval(t);
-        }, 500);
-      };
-      document.body.appendChild(b);
+      var old = document.getElementById('mi-mic-banner');
+      if (old) old.remove();
     } catch (e) {}
   }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') micBanner();
+  });
+  window.addEventListener('focus', micBanner);
+  setInterval(micBanner, 15000);
   function showApp() {
     if (!permAskedAtStart) {
       permAskedAtStart = true;
@@ -751,6 +751,8 @@
         try { if (window.MrInsuranceApp && MrInsuranceApp.requestCallPermissions) MrInsuranceApp.requestCallPermissions(); } catch (e) {}
         micBanner();
       }, 600);
+    } else {
+      setTimeout(micBanner, 300);
     }
     $('login-screen').hidden = true;
     // Inline hide: works even if the browser still holds an old styles.css
@@ -777,7 +779,9 @@
       // Allow mang lo (app ke asal dialog se), call ke waqt koi
       // Allow screen na aaye. APK nahi badla, purana bridge hai.
       setTimeout(function () {
-        try { if (window.MrInsuranceApp && MrInsuranceApp.requestCallPermissions) MrInsuranceApp.requestCallPermissions(); } catch (e) {}
+        // v34s: Allow dialog app khulte showApp mein aik dafa
+        // seedha aa chuka hai — yahan dobara mangne se wohi
+        // dialog doosri dafa khul jata tha.
         setupPush(false);
       }, 800);
     } catch (e) {
