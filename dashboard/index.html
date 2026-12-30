@@ -1008,8 +1008,9 @@ html{scrollbar-gutter:stable}
 /* Taaza-code check (v31k): purani cache wali file chal rahi ho to
    khud taaza page le aao. app-version.json hamesha network se. */
 (function(){try{
-  var MINE='32c';
+  var MINE='34q';
   if(sessionStorage.getItem('mi-fresh')===MINE)return;
+  if(location.search.indexOf('call=')>-1)return;
   fetch('app-version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(j&&j.frontend&&j.frontend!==MINE){sessionStorage.setItem('mi-fresh',MINE);
       location.replace(location.pathname+'?fresh='+Date.now());}
@@ -1500,7 +1501,8 @@ html{scrollbar-gutter:stable}
   // koshish shuru hote hi callStarting=true, aur jis invite par
   // Receive dab gaya wo dobara kabhi nahi dikhegi.
   var callStarting = false;
-  var handledInvites = {};
+  var handledInvites = {}; try{handledInvites=JSON.parse(localStorage.getItem('mi-handled-invites')||'{}');}catch(e){}
+  function markHandled(id){handledInvites[id]=Date.now();try{var k=Object.keys(handledInvites);if(k.length>30)k.slice(0,k.length-30).forEach(function(x){delete handledInvites[x];});localStorage.setItem('mi-handled-invites',JSON.stringify(handledInvites));}catch(e){}}
   var myInviteId = null; // meri bheji bajti call (kaatun to SR ghanti band)
   var screenEl = document.getElementById('mi-call-screen');
   var gridEl = document.getElementById('mi-call-grid');
@@ -2224,7 +2226,7 @@ html{scrollbar-gutter:stable}
   function doReceive() {
     if (!incoming || handledInvites[incoming.id]) return;
     var inv = incoming;
-    handledInvites[inv.id] = true;
+    markHandled(inv.id);
     hideIncoming();
     if (inv.clientCall) { acceptClientCall(inv); return; }
     acceptInvite(inv.id);
@@ -2380,7 +2382,7 @@ html{scrollbar-gutter:stable}
           if (!token()) { if (tries > 240) { window.__miPendingAccept = false; clearInterval(acceptTimer); } return; }
           window.__miPendingAccept = false;
           clearInterval(acceptTimer);
-          if (inviteId) handledInvites[inviteId] = true;
+          if (inviteId) markHandled(inviteId);
           hideIncoming();
           if (inviteId) acceptInvite(inviteId);
           startCall('call-' + srId, ctype, fromName, false);
@@ -3051,7 +3053,7 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34p"></script>
+<script src="app.js?v=34q"></script>
 
 <!-- v34l PROFESSIONAL DESIGN (Ali 30 Dec): sirf design/size/CSS.
      Functionality code bilkul nahi chheda, app.js same hai. -->

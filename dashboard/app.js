@@ -722,11 +722,34 @@
   }
 
   var permAskedAtStart = false;
+  // v34q: mic band ho to dashboard par wazeh button — dabate hi
+  // asal Allow dialog / Settings khule. Granted ho to kuch nahi.
+  function micBanner() {
+    try {
+      var app = window.MrInsuranceApp;
+      if (!app || !app.micPermission || app.micPermission() === 'granted') return;
+      if (document.getElementById('mi-mic-banner')) return;
+      var b = document.createElement('button');
+      b.id = 'mi-mic-banner'; b.type = 'button';
+      b.textContent = 'Mic band hai — yahan dabakar Allow karein, warna call nahi judegi';
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:9999;background:#c62828;color:#fff;border:none;border-radius:999px;padding:14px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer';
+      b.onclick = function () {
+        try { if (app.requestCallPermissions) app.requestCallPermissions(); else if (app.requestMic) app.requestMic(); } catch (e) {}
+        var n = 0, t = setInterval(function () {
+          n++;
+          if (app.micPermission() === 'granted') { clearInterval(t); b.remove(); toast('Mic Allow ho gaya — ab call jud jayegi.'); }
+          else if (n > 60) clearInterval(t);
+        }, 500);
+      };
+      document.body.appendChild(b);
+    } catch (e) {}
+  }
   function showApp() {
     if (!permAskedAtStart) {
       permAskedAtStart = true;
       setTimeout(function () {
         try { if (window.MrInsuranceApp && MrInsuranceApp.requestCallPermissions) MrInsuranceApp.requestCallPermissions(); } catch (e) {}
+        micBanner();
       }, 600);
     }
     $('login-screen').hidden = true;
@@ -4029,7 +4052,7 @@
   // Latest app version — nayi APK aaye to yahan badlein. App ke andar
   // version nazar aata hai; purani app ho to "App update karein"
   // button dikhta hai (Ali, 24 Dec 2026: update hua ya nahi, confusion).
-  var LATEST_APP_VERSION = '2.6';
+  var LATEST_APP_VERSION = '4.0';
   function compareAppVersion(a, b) {
     var pa = String(a || '0').split('.'), pb = String(b || '0').split('.');
     for (var i = 0; i < Math.max(pa.length, pb.length); i++) {

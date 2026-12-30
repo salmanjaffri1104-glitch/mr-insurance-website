@@ -22,7 +22,7 @@ self.addEventListener('install', function (event) {
         fetch('/dashboard/', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/', r); })
           .catch(function () {}),
-        fetch('/dashboard/app.js?v=34p', { cache: 'no-store', credentials: 'same-origin' })
+        fetch('/dashboard/app.js?v=34q', { cache: 'no-store', credentials: 'same-origin' })
           .then(function (r) { if (r && r.ok) return c.put('/dashboard/app.js', r); })
           .catch(function () {})
       ]);
