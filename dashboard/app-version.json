@@ -1,7 +1,7 @@
 {
   "apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk",
-  "notes": "Lock screen call fix: call screen lock ke oopar bina code khulegi, Receive par bhi code nahi mangega. Inbox scope fix (v34b) bhi shamil. App v3.7.",
-  "versionCode": 28,
-  "versionName": "3.7",
-  "frontend": "34f"
+  "notes": "Silent mode fix: phone silent/vibrate/DND par call ghanti awaz band, sirf screen/vibration. App v3.8.",
+  "versionCode": 29,
+  "versionName": "3.8",
+  "frontend": "34j"
 }

@@ -54,16 +54,16 @@ input, select { font: inherit; }
 .login-card {
   background: var(--card);
   border-radius: 16px;
-  padding: 32rx 28px;
+  padding: 24px 22px 20px;
   width: 100%;
-  max-width: 380px;
+  max-width: 330px; box-sizing: border-box;
   text-align: center;
   box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
 }
 .login-logo-img {
-  width: 96px; height: 96px;
+  width: 72px; height: 72px;
   display: block;
-  margin: 0 auto 14px;
+  margin: 0 auto 10px;
   border-radius: 50%;
   object-fit: cover;
   max-width: 100%;
@@ -78,13 +78,13 @@ input, select { font: inherit; }
   display: flex; align-items: center; justify-content: center;
   letter-spacing: 1px;
 }
-.login-card h1 { font-size: 22px; color: var(--navy); }
-.login-sub { color: var(--muted); margin: 6px 0 20px; }
+.login-card h1 { font-size: 19px; margin: 0; color: var(--navy); }
+.login-sub { color: var(--muted); margin: 4px 0 14px; font-size: 13px; }
 .login-card form { text-align: left; }
 .login-card label { display: block; font-weight: 600; margin-bottom: 6px; }
 .login-card input {
-  width: 100%;
-  padding: 12px;
+  width: 100%; box-sizing: border-box;
+  padding: 11px;
   border: 1px solid var(--border);
   border-radius: 8px;
   margin-bottom: 12px;
@@ -108,7 +108,7 @@ input, select { font: inherit; }
 .password-eye .eye-closed { display: none; }
 .password-field.show .eye-open { display: none; }
 .password-field.show .eye-closed { display: block; }
-.login-note { color: var(--muted); font-size: 13px; margin: 16px 0 0; }
+.login-note { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
 
 /* ---------- header / tabs ---------- */
 .app-header {
@@ -481,7 +481,7 @@ body{background:var(--mi-cream);color:var(--mi-ink);overflow-x:hidden;-webkit-ta
 .login-screen{background:linear-gradient(160deg,var(--mi-green) 0%,#06301f 100%)!important}
 .login-card{border-radius:22px;border-top:5px solid var(--mi-gold);box-shadow:0 18px 50px rgba(0,0,0,.4)}
 .login-card h1{color:var(--mi-green)}
-.login-card input{border-radius:14px;padding:14px}
+.login-card{padding:24px 22px 20px}.login-card input{border-radius:12px;padding:12px 40px 12px 12px;font-size:15px;text-align:center;letter-spacing:1px}.login-card input:focus{outline:none;border-color:var(--mi-green);box-shadow:0 0 0 3px rgba(11,110,79,.18)}.login-sub{font-size:13px}
 .app-header{background:linear-gradient(120deg,var(--mi-green) 0%,var(--mi-green2) 100%);border-bottom:3px solid var(--mi-gold);padding:14px 16px;box-shadow:0 3px 14px rgba(11,77,54,.35)}
 .app-header h1{color:#fff;letter-spacing:.2px}
 .header-date{color:#cfe6da}.header-role{color:var(--mi-gold2)}
@@ -1028,7 +1028,6 @@ html{scrollbar-gutter:stable}
     <h1>Mr Insurance Dashboard</h1>
     <p class="login-sub">Ali Salman ya SR — apna code daalein</p>
     <form id="login-form">
-      <label for="login-password">Apna code</label>
       <div class="password-field">
         <input id="login-password" type="password" autocomplete="current-password"
                placeholder="Apna code likhein" required>
@@ -1229,7 +1228,8 @@ html{scrollbar-gutter:stable}
 .mi-round{width:64px;height:64px;border-radius:50%;border:none;font-size:26px;cursor:pointer;color:#fff;background:#2a3942}
 .mi-round.off{background:#d93025}
 .mi-round.end{background:#d93025;transform:rotate(135deg)}
-#mi-incoming{position:fixed;inset:0;background:#0b3d2e;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px}
+#mi-incoming{position:fixed;inset:0;background:#0b3d2e;z-index:10000;display:flex;flex-direction:column;align-items:center;color:#fff;text-align:center;padding:72px 20px calc(48px + env(safe-area-inset-bottom))}
+.mi-inc-btns{margin-top:auto}
 #mi-incoming[hidden]{display:none}
 #mi-incoming .mi-avatar{width:120px;height:120px;border-radius:50%;background:#0b6e4f;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;margin-bottom:18px}
 #mi-incoming h2{margin:0 0 6px;font-size:28px}
@@ -1246,10 +1246,23 @@ html{scrollbar-gutter:stable}
   <div id="mi-call-head"></div>
   <div id="mi-call-sub"></div>
   <div id="mi-call-grid"></div>
+  <div id="mi-bg-panel" hidden style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px 10px">
+    <button type="button" class="mi-bg-opt" data-bg="off">Band</button>
+    <button type="button" class="mi-bg-opt" data-bg="blur">Blur</button>
+    <button type="button" class="mi-bg-opt" data-bg="office">Office</button>
+    <button type="button" class="mi-bg-opt" data-bg="green">Sabz Office</button>
+    <button type="button" class="mi-bg-opt" data-bg="blue">Neela Office</button>
+    <button type="button" class="mi-bg-opt" data-bg="light">Halki Deewar</button>
+    <button type="button" class="mi-bg-opt" id="mi-bg-upload">Apni Photo</button>
+    <button type="button" class="mi-bg-opt" id="mi-bg-beauty">Beauty: Band</button>
+    <input type="file" id="mi-bg-file" accept="image/*" hidden>
+  </div>
+  <style>.mi-bg-opt{background:#1f2c34;color:#fff;border:1px solid #2a3942;border-radius:999px;padding:9px 16px;font-size:15px;cursor:pointer}.mi-bg-opt.on{background:#0b6e4f;border-color:#25d366}</style>
   <div id="mi-call-bar">
     <button type="button" class="mi-round" id="mi-btn-mic" title="Mic band/chalu">🎤</button>
     <button type="button" class="mi-round" id="mi-btn-cam" title="Camera band/chalu">📷</button>
     <button type="button" class="mi-round" id="mi-btn-share" title="Screen share">🖥️</button>
+    <button type="button" class="mi-round" id="mi-btn-bg" title="Background / filter">🖼️</button>
     <button type="button" class="mi-round end" id="mi-btn-end" title="Call band"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button>
   </div>
 </div>
@@ -1269,6 +1282,66 @@ html{scrollbar-gutter:stable}
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
   ]};
+  // v34i HD call media: voice Opus high bitrate + 48kHz mic,
+  // screen share 1080p. Sirf call media settings — message,
+  // voice note, inbox, chat, login bilkul waisay hi.
+  var HD_AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+                   sampleRate: { ideal: 48000 }, channelCount: { ideal: 1 } };
+  // Opus ko HD par rakho: SDP ke fmtp mein maxaveragebitrate
+  // 128 kbps (aam voice ~32-40 kbps hoti hai), FEC on taake
+  // packet gum ho to awaz na kate, DTX off taake khamoshi mein
+  // awaz dab na jaye. Network kamzor ho to browser khud
+  // bitrate neeche le aata hai — call rukti nahi.
+  function hdSdp(sdp) {
+    try {
+      var nl = sdp.indexOf('\r\n') >= 0 ? '\r\n' : '\n';
+      var lines = sdp.split(nl), pt = null, i, m, rtpIdx = -1;
+      for (i = 0; i < lines.length; i++) {
+        m = lines[i].match(/^a=rtpmap:(\d+) opus\/48000/i);
+        if (m) { pt = m[1]; rtpIdx = i; break; }
+      }
+      if (!pt) return sdp;
+      var want = { maxaveragebitrate: '128000', maxplaybackrate: '48000',
+                   useinbandfec: '1', usedtx: '0', stereo: '0', 'sprop-stereo': '0' };
+      for (i = 0; i < lines.length; i++) {
+        if (lines[i].indexOf('a=fmtp:' + pt + ' ') === 0) {
+          var params = {};
+          lines[i].slice(('a=fmtp:' + pt + ' ').length).split(';').forEach(function (kv) {
+            var eq = kv.indexOf('=');
+            if (eq > 0) params[kv.slice(0, eq).trim()] = kv.slice(eq + 1).trim();
+          });
+          Object.keys(want).forEach(function (k) { params[k] = want[k]; });
+          lines[i] = 'a=fmtp:' + pt + ' ' + Object.keys(params).map(function (k) {
+            return k + '=' + params[k];
+          }).join(';');
+          return lines.join(nl);
+        }
+      }
+      lines.splice(rtpIdx + 1, 0, 'a=fmtp:' + pt + ' ' + Object.keys(want).map(function (k) {
+        return k + '=' + want[k];
+      }).join(';'));
+      return lines.join(nl);
+    } catch (e) { return sdp; }
+  }
+  // Sender bitrate: awaz 128 kbps high priority, camera waisa
+  // hi 1.5 Mbps, screen share HD 4 Mbps. Ye sirf upar ki had
+  // hai — network jitna de sakay, browser utna hi bhejta hai.
+  function tuneSender(sender, isShare) {
+    try {
+      if (!sender || !sender.track) return;
+      var p = sender.getParameters();
+      var enc = Object.assign({}, (p.encodings && p.encodings[0]) || {});
+      if (sender.track.kind === 'audio') {
+        enc.maxBitrate = 128000; enc.priority = 'high'; enc.networkPriority = 'high';
+      } else if (sender.track.kind === 'video') {
+        enc.maxBitrate = isShare ? 4000000 : 1500000;
+        enc.maxFramerate = 30;
+        p.degradationPreference = 'maintain-resolution';
+      } else return;
+      p.encodings = [enc];
+      sender.setParameters(p).catch(function () {});
+    } catch (e) {}
+  }
   function token() { return localStorage.getItem('mi-dashboard-token') || ''; }
   function api(path, opts) {
     opts = opts || {};
@@ -1317,10 +1390,62 @@ html{scrollbar-gutter:stable}
   }
 
   /* ---------- incoming ghanti awaz (dashboard khula ho) ---------- */
-  var ghantiTimer = null;
+  var ghantiTimer = null, bellCtx = null, bellTimer = null;
+  // v34g: bell sirf TTS par thi — browser bina tap ke awaz rok
+  // deta hai, app on ho tab bhi bell nahi bajti thi. Ab asal
+  // ringtone (WebAudio) + vibration + TTS teeno; pehle tap par
+  // audio unlock ho jata hai taake call par bell lazmi baje.
+  function unlockAudio() {
+    try {
+      if (!bellCtx) bellCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (bellCtx.state === 'suspended') bellCtx.resume();
+    } catch (e) {}
+  }
+  document.addEventListener('pointerdown', unlockAudio, true);
+  function bellOnce() {
+    unlockAudio();
+    if (!bellCtx) return;
+    try {
+      var t = bellCtx.currentTime + 0.02;
+      [0, 0.35, 0.7].forEach(function (off) {
+        [1046, 1318].forEach(function (f) {
+          var o = bellCtx.createOscillator(), g = bellCtx.createGain();
+          o.type = 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t + off);
+          g.gain.exponentialRampToValueAtTime(0.22, t + off + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + off + 0.3);
+          o.connect(g); g.connect(bellCtx.destination);
+          o.start(t + off); o.stop(t + off + 0.35);
+        });
+      });
+    } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+  }
+  // Silent/vibrate/DND (v34j, Ali 30 Dec): app ke andar phone
+  // ki halat parh kar silent par bell/awaz band, vibrate par
+  // sirf vibration. Browser mein ye maloom nahi hota, wahan
+  // ghanti waisi hi bajti hai.
+  function ringerMode() {
+    try {
+      if (window.MrInsuranceApp && MrInsuranceApp.ringerMode)
+        return MrInsuranceApp.ringerMode();
+    } catch (e) {}
+    return 'normal';
+  }
   function startGhanti(text) {
     stopGhanti();
+    var ring = function () {
+      var mode = ringerMode();
+      if (mode === 'silent' || mode === 'dnd') return;
+      if (mode === 'vibrate') {
+        try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+        return;
+      }
+      bellOnce();
+    };
+    ring(); bellTimer = setInterval(ring, 3000);
     var bol = function () {
+      if (ringerMode() !== 'normal') return;
       try {
         var u = new SpeechSynthesisUtterance(text);
         u.rate = 0.75; u.lang = 'en-US';
@@ -1331,7 +1456,9 @@ html{scrollbar-gutter:stable}
   }
   function stopGhanti() {
     if (ghantiTimer) { clearInterval(ghantiTimer); ghantiTimer = null; }
+    if (bellTimer) { clearInterval(bellTimer); bellTimer = null; }
     try { speechSynthesis.cancel(); } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
   }
 
   /* ---------- call state ---------- */
@@ -1379,7 +1506,7 @@ html{scrollbar-gutter:stable}
     if (!call || !entry) return;
     entry.lastOfferAt = Date.now();
     entry.pc.createOffer(restart ? { iceRestart: true } : undefined).then(function (offer) {
-      return entry.pc.setLocalDescription(offer);
+      return entry.pc.setLocalDescription({ type: offer.type, sdp: hdSdp(offer.sdp) });
     }).then(function () {
       return sendSignal(peerKey, 'offer', { sdp: entry.pc.localDescription.sdp, type: entry.pc.localDescription.type, name: call.myName });
     }).catch(function () {});
@@ -1391,16 +1518,15 @@ html{scrollbar-gutter:stable}
     delete call.orphanIce[peerKey];
     call.peers[peerKey] = entry;
     tile(peerKey, peerName, false);
-    call.stream.getTracks().forEach(function (t) { pc.addTrack(t, call.stream); });
-    // Quality: video bitrate upar rakho, awaz saaf.
-    pc.getSenders().forEach(function (s) {
-      if (s.track && s.track.kind === 'video') {
-        var p = s.getParameters();
-        p.encodings = [{ maxBitrate: 1500000, maxFramerate: 30 }];
-        p.degradationPreference = 'maintain-resolution';
-        s.setParameters(p).catch(function () {});
-      }
+    call.stream.getTracks().forEach(function (t) {
+      try { t.contentHint = t.kind === 'audio' ? 'speech' : 'motion'; } catch (e) {}
+      // Background chalu ho to naya peer bhi processed video paye.
+      var out = (t.kind === 'video' && typeof outgoingVideoTrack === 'function')
+        ? (outgoingVideoTrack() || t) : t;
+      pc.addTrack(out, call.stream);
     });
+    // Quality (v34i): awaz HD 128 kbps, video bitrate upar.
+    pc.getSenders().forEach(function (s) { tuneSender(s, false); });
     pc.onicecandidate = function (e) {
       if (e.candidate) sendSignal(peerKey, 'ice', e.candidate.toJSON());
     };
@@ -1462,7 +1588,7 @@ html{scrollbar-gutter:stable}
         entry.pendingIce = [];
         return entry.pc.createAnswer();
       }).then(function (ans) {
-        return entry.pc.setLocalDescription(ans);
+        return entry.pc.setLocalDescription({ type: ans.type, sdp: hdSdp(ans.sdp) });
       }).then(function () {
         return sendSignal(from, 'answer', { sdp: entry.pc.localDescription.sdp, type: entry.pc.localDescription.type, name: call.myName });
       }).catch(function () {});
@@ -1521,8 +1647,14 @@ html{scrollbar-gutter:stable}
 
   function startCall(room, type, title, ring) {
     if (call) { toast('Pehle wali call band karein.'); return; }
+    // v34g: call screen mic se PEHLE kholo — mic ijazat na mile
+    // to bhi screen yahin rahe, dashboard par wapas na jaye.
+    headEl.textContent = title;
+    subEl.textContent = 'Mic ki ijazat… Allow dabayein';
+    gridEl.innerHTML = '';
+    screenEl.hidden = false;
     var wantVideo = type !== 'voice';
-    var audioOpt = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    var audioOpt = HD_AUDIO;
     navigator.mediaDevices.getUserMedia({
       audio: audioOpt,
       video: wantVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false
@@ -1573,8 +1705,16 @@ html{scrollbar-gutter:stable}
         pollLoop();
       });
     }).catch(function (err) {
-      toast('Camera/mic ki ijazat nahi mili — browser mein Allow karein.');
+      // v34g: mic na mile to dashboard par phenkne ke bajaye
+      // call screen par wazeh button — dabate hi ijazat dobara
+      // mangi jayegi (browser prompt isi tap par aata hai).
       call = null;
+      subEl.textContent = 'Mic ki ijazat nahi mili';
+      gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
+        '<p style="color:#d7e8df;font-size:17px;margin:0 0 18px">Call ke liye mic zaroori hai.<br>Neeche wala button dabayein, phir Allow karein.</p>' +
+        '<button type="button" id="mi-mic-retry" style="background:#25d366;color:#fff;border:none;border-radius:999px;padding:16px 34px;font-size:18px;font-weight:700;cursor:pointer">Mic Allow karein</button></div>';
+      var rb = document.getElementById('mi-mic-retry');
+      if (rb) rb.addEventListener('click', function () { startCall(room, type, title, ring); });
     });
   }
 
@@ -1594,7 +1734,9 @@ html{scrollbar-gutter:stable}
     call.timers.forEach(clearInterval);
     call.stream.getTracks().forEach(function (t) { t.stop(); });
     if (call.shareStream) call.shareStream.getTracks().forEach(function (t) { t.stop(); });
-    api('/api/call-presence', { method: 'POST', body: { room: room, leave: true } });
+    if (room === 'client' && call.clientCallId) api('/api/client-call', { method: 'POST', body: { id: call.clientCallId, action: 'terminate' } }).catch(function () {});
+    else api('/api/call-presence', { method: 'POST', body: { room: room, leave: true } });
+    stopBg();
     call = null;
     screenEl.hidden = true;
     stopRing();
@@ -1624,13 +1766,19 @@ html{scrollbar-gutter:stable}
     if (!call) return;
     if (call.shareStream) { stopShare(); return; }
     if (!navigator.mediaDevices.getDisplayMedia) { toast('Is device par screen share nahi chalta.'); return; }
-    navigator.mediaDevices.getDisplayMedia({ video: true }).then(function (share) {
+    navigator.mediaDevices.getDisplayMedia({
+      video: { width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 },
+               frameRate: { ideal: 30, max: 30 } },
+      audio: false
+    }).then(function (share) {
       call.shareStream = share;
       var track = share.getVideoTracks()[0];
+      try { track.contentHint = 'detail'; } catch (e) {}
       Object.keys(call.peers).forEach(function (k) {
         var sender = call.peers[k].pc.getSenders().filter(function (s) { return s.track && s.track.kind === 'video'; })[0];
         if (sender) sender.replaceTrack(track);
-        else call.peers[k].pc.addTrack(track, share);
+        else sender = call.peers[k].pc.addTrack(track, share);
+        tuneSender(sender, true); // screen HD: 4 Mbps tak
       });
       setTileStream('local', share);
       track.onended = stopShare;
@@ -1641,13 +1789,184 @@ html{scrollbar-gutter:stable}
     if (!call || !call.shareStream) return;
     call.shareStream.getTracks().forEach(function (t) { t.stop(); });
     call.shareStream = null;
-    var cam = call.stream.getVideoTracks()[0];
+    var cam = outgoingVideoTrack();
     Object.keys(call.peers).forEach(function (k) {
       var sender = call.peers[k].pc.getSenders().filter(function (s) { return s.track && s.track.kind === 'video'; })[0];
-      if (sender && cam) sender.replaceTrack(cam);
+      if (sender && cam) { sender.replaceTrack(cam); tuneSender(sender, false); }
     });
     setTileStream('local', call.stream);
   }
+
+  /* ---------- Background / beauty filter (v34j) ----------
+     Cartoon nahi: office background, blur, tayyar backgrounds,
+     apni photo, halka beauty (roshni/safai, chehra waisa hi).
+     Segmentation sirf option chunne par load hoti hai, warna
+     network/device par koi bojh nahi. Band = asal camera. */
+  var bgMode = 'off', bgBeauty = false, bgImg = null;
+  var bgSeg = null, bgSegLoading = false, bgBusy = false, bgRaf = 0;
+  var bgCanvas = document.createElement('canvas');
+  bgCanvas.width = 960; bgCanvas.height = 540;
+  var bgCtx = bgCanvas.getContext('2d');
+  var personCanvas = document.createElement('canvas');
+  personCanvas.width = 960; personCanvas.height = 540;
+  var personCtx = personCanvas.getContext('2d');
+  var bgVideo = document.createElement('video');
+  bgVideo.muted = true; bgVideo.playsInline = true;
+  var bgStream = null;
+
+  function outgoingVideoTrack() {
+    if (bgMode !== 'off' && bgStream) return bgStream.getVideoTracks()[0];
+    return call ? call.stream.getVideoTracks()[0] : null;
+  }
+  function applyOutgoingTrack() {
+    if (!call || call.shareStream) return;
+    var track = outgoingVideoTrack();
+    if (!track) return;
+    Object.keys(call.peers).forEach(function (k) {
+      var sender = call.peers[k].pc.getSenders().filter(function (s) { return s.track && s.track.kind === 'video'; })[0];
+      if (sender) { sender.replaceTrack(track); tuneSender(sender, false); }
+    });
+    setTileStream('local', bgMode !== 'off' && bgStream
+      ? new MediaStream([track].concat(call.stream.getAudioTracks())) : call.stream);
+  }
+  function drawCover(ctx, img, w, h) {
+    var s = Math.max(w / img.width, h / img.height);
+    var dw = img.width * s, dh = img.height * s;
+    ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  }
+  function drawOffice(ctx, w, h, kind) {
+    var g = ctx.createLinearGradient(0, 0, 0, h);
+    if (kind === 'green') { g.addColorStop(0, '#0e4d36'); g.addColorStop(1, '#072a1e'); }
+    else if (kind === 'blue') { g.addColorStop(0, '#274b73'); g.addColorStop(1, '#12283f'); }
+    else if (kind === 'light') { g.addColorStop(0, '#e8e2d4'); g.addColorStop(1, '#cbbfa5'); }
+    else { g.addColorStop(0, '#3d4a52'); g.addColorStop(1, '#1d262c'); }
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    // Khirkiyan (roshni) + deewar panel + mez ki lakeer: saaf office.
+    ctx.fillStyle = kind === 'light' ? 'rgba(255,255,255,.55)' : 'rgba(190,220,235,.28)';
+    [0.06, 0.24, 0.72, 0.86].forEach(function (x) {
+      ctx.fillRect(w * x, h * 0.10, w * 0.10, h * 0.52);
+    });
+    ctx.strokeStyle = kind === 'light' ? 'rgba(120,100,70,.5)' : 'rgba(255,255,255,.25)';
+    ctx.lineWidth = 3;
+    [0.06, 0.24, 0.72, 0.86].forEach(function (x) {
+      ctx.strokeRect(w * x, h * 0.10, w * 0.10, h * 0.52);
+    });
+    ctx.fillStyle = kind === 'green' ? 'rgba(201,162,39,.9)' : 'rgba(255,255,255,.35)';
+    ctx.fillRect(0, h * 0.66, w, 4);
+    ctx.fillStyle = 'rgba(0,0,0,.28)';
+    ctx.fillRect(0, h * 0.82, w, h * 0.18);
+  }
+  function drawBgFrame(mask) {
+    var w = bgCanvas.width, h = bgCanvas.height;
+    if (bgMode === 'blur') {
+      bgCtx.save();
+      bgCtx.filter = 'blur(16px) brightness(1.05)';
+      bgCtx.drawImage(bgVideo, -30, -30, w + 60, h + 60);
+      bgCtx.restore();
+    } else if (bgMode === 'custom' && bgImg) {
+      drawCover(bgCtx, bgImg, w, h);
+    } else if (bgMode !== 'off' && bgMode !== 'beauty') {
+      drawOffice(bgCtx, w, h, bgMode);
+    }
+    personCtx.save();
+    personCtx.clearRect(0, 0, w, h);
+    // Halka beauty: sirf roshni/safai, chehra bilkul waisa hi.
+    personCtx.filter = bgBeauty
+      ? 'brightness(1.09) contrast(1.04) saturate(1.10)' : 'none';
+    personCtx.drawImage(bgVideo, 0, 0, w, h);
+    personCtx.restore();
+    if (mask) {
+      personCtx.save();
+      personCtx.globalCompositeOperation = 'destination-in';
+      personCtx.drawImage(mask, 0, 0, w, h);
+      personCtx.restore();
+    }
+    if (bgMode === 'beauty') bgCtx.drawImage(personCanvas, 0, 0);
+    else bgCtx.drawImage(personCanvas, 0, 0);
+  }
+  function bgLoop() {
+    if (bgMode === 'off' || !call) return;
+    bgRaf = requestAnimationFrame(bgLoop);
+    if (bgBusy || bgVideo.readyState < 2) return;
+    if (bgMode === 'beauty') { drawBgFrame(null); return; }
+    if (!bgSeg) return;
+    bgBusy = true;
+    bgSeg.send({ image: bgVideo }).then(function () { bgBusy = false; })
+      .catch(function () { bgBusy = false; });
+  }
+  function loadSeg(cb) {
+    if (bgSeg) { cb(true); return; }
+    if (bgSegLoading) return;
+    bgSegLoading = true;
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js';
+    s.onload = function () {
+      try {
+        bgSeg = new SelfieSegmentation({ locateFile: function (f) {
+          return 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/' + f;
+        } });
+        bgSeg.setOptions({ modelSelection: 1 });
+        bgSeg.onResults(function (r) { if (bgMode !== 'off') drawBgFrame(r.segmentationMask); });
+        bgSegLoading = false; cb(true);
+      } catch (e) { bgSegLoading = false; cb(false); }
+    };
+    s.onerror = function () { bgSegLoading = false; cb(false); };
+    document.head.appendChild(s);
+  }
+  function setBgMode(mode) {
+    if (!call || !call.stream.getVideoTracks()[0]) {
+      toast('Video call mein hi background lagega.'); return;
+    }
+    bgMode = mode;
+    document.querySelectorAll('.mi-bg-opt[data-bg]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-bg') === mode);
+    });
+    if (mode === 'off') {
+      cancelAnimationFrame(bgRaf);
+      applyOutgoingTrack();
+      toast('Background band — asal camera.');
+      return;
+    }
+    bgVideo.srcObject = new MediaStream([call.stream.getVideoTracks()[0]]);
+    bgVideo.play().catch(function () {});
+    if (!bgStream) bgStream = bgCanvas.captureStream(24);
+    var start = function () { applyOutgoingTrack(); bgLoop(); };
+    if (mode === 'beauty') { start(); toast('Beauty filter lag gaya.'); return; }
+    toast('Background tayyar ho raha hai…');
+    loadSeg(function (ok) {
+      if (!ok) { bgMode = 'off'; applyOutgoingTrack(); toast('Background load nahi hua — internet check karein.'); return; }
+      start(); toast('Background lag gaya.');
+    });
+  }
+  function stopBg() {
+    bgMode = 'off'; cancelAnimationFrame(bgRaf);
+    var p = document.getElementById('mi-bg-panel');
+    if (p) p.hidden = true;
+  }
+  document.getElementById('mi-btn-bg').addEventListener('click', function () {
+    var p = document.getElementById('mi-bg-panel');
+    p.hidden = !p.hidden;
+  });
+  document.querySelectorAll('.mi-bg-opt[data-bg]').forEach(function (b) {
+    b.addEventListener('click', function () { setBgMode(b.getAttribute('data-bg')); });
+  });
+  document.getElementById('mi-bg-upload').addEventListener('click', function () {
+    document.getElementById('mi-bg-file').click();
+  });
+  document.getElementById('mi-bg-file').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var img = new Image();
+    img.onload = function () { bgImg = img; setBgMode('custom'); };
+    img.src = URL.createObjectURL(f);
+  });
+  document.getElementById('mi-bg-beauty').addEventListener('click', function () {
+    bgBeauty = !bgBeauty;
+    this.textContent = 'Beauty: ' + (bgBeauty ? 'Chalu' : 'Band');
+    this.classList.toggle('on', bgBeauty);
+    if (bgBeauty && bgMode === 'off') setBgMode('beauty');
+    else if (!bgBeauty && bgMode === 'beauty') setBgMode('off');
+  });
 
   /* ---------- Training + SR Call buttons ---------- */
   var train = document.getElementById('training-btn');
@@ -1734,12 +2053,14 @@ html{scrollbar-gutter:stable}
     if (!incoming) return;
     var inv = incoming;
     hideIncoming();
-    api('/api/call-invite', { method: 'POST', body: { id: inv.id, action: 'accept' } });
+    if (inv.clientCall) { acceptClientCall(inv); return; }
     startCall(inv.room, inv.type, inv.fromName, false);
+    api('/api/call-invite', { method: 'POST', body: { id: inv.id, action: 'accept' } });
   }
   function doReject() {
     if (!incoming) return;
-    api('/api/call-invite', { method: 'POST', body: { id: incoming.id, action: 'reject' } });
+    if (incoming.clientCall) api('/api/client-call', { method: 'POST', body: { id: incoming.id, action: 'reject' } });
+    else api('/api/call-invite', { method: 'POST', body: { id: incoming.id, action: 'reject' } });
     hideIncoming();
   }
   // v33z WhatsApp jaisa swipe: sabz Receive button oopar swipe =
@@ -1778,9 +2099,66 @@ html{scrollbar-gutter:stable}
     if (!token() || call || window.__miPendingAccept) return;
     api('/api/call-invite').then(function (d) {
       if (d.invite) showIncoming(d.invite);
+      else if (d.clientCall) showIncoming(d.clientCall);
       else if (incoming) hideIncoming();
     }).catch(function () {});
   }, 1000);
+  // v34g client WhatsApp call: Receive par SDP answer bana kar
+  // worker ko bhejo, worker Meta ko pre_accept + accept karta hai.
+  function acceptClientCall(inv) {
+    headEl.textContent = inv.fromName;
+    subEl.textContent = 'Mic ki ijazat… Allow dabayein';
+    gridEl.innerHTML = '';
+    screenEl.hidden = false;
+    navigator.mediaDevices.getUserMedia({ audio: HD_AUDIO, video: false })
+    .then(function (stream) {
+      call = { room: 'client', type: 'voice', stream: stream, peers: {}, knownPeers: {}, orphanIce: {},
+               lastSignal: 0, me: 'admin', myName: 'Ali Salman', joinedAt: Date.now(), seenFirstPoll: true, timers: [], clientCallId: inv.id };
+      tile('local', 'Ali Salman', true);
+      setTileStream('local', stream);
+      var pc = new RTCPeerConnection(ICE);
+      call.peers.client = { pc: pc, name: inv.fromName, pendingIce: [], remoteSet: false, createdAt: Date.now(), lastOfferAt: 0 };
+      tile('client', inv.fromName, false);
+      stream.getTracks().forEach(function (t) {
+        try { t.contentHint = 'speech'; } catch (e) {}
+        tuneSender(pc.addTrack(t, stream), false);
+      });
+      pc.ontrack = function (e) { if (e.streams && e.streams[0]) setTileStream('client', e.streams[0]); };
+      pc.onconnectionstatechange = function () {
+        if (pc.connectionState === 'connected') subEl.textContent = 'Call jud gayi hai';
+        if (['failed', 'closed'].indexOf(pc.connectionState) >= 0 && call) endCall(false);
+      };
+      return pc.setRemoteDescription({ type: 'offer', sdp: inv.sdp }).then(function () {
+        return pc.createAnswer();
+      }).then(function (ans) {
+        return pc.setLocalDescription({ type: ans.type, sdp: hdSdp(ans.sdp) });
+      }).then(function () {
+        // ICE candidates SDP mein shamil honay ka intezar (Meta
+        // aik hi mukammal SDP leta hai, trickle nahi).
+        return new Promise(function (resolve) {
+          if (pc.iceGatheringState === 'complete') return resolve();
+          var done = false;
+          pc.onicegatheringstatechange = function () {
+            if (pc.iceGatheringState === 'complete' && !done) { done = true; resolve(); }
+          };
+          setTimeout(function () { if (!done) { done = true; resolve(); } }, 3000);
+        });
+      }).then(function () {
+        subEl.textContent = 'Call lag rahi hai…';
+        return api('/api/client-call', { method: 'POST', body: { id: inv.id, action: 'accept', sdp: pc.localDescription.sdp } });
+      }).then(function (d) {
+        if (!d.ok) { toast('Client call nahi judi — ' + (d.error || 'dobara koshish karein')); endCall(false); }
+      });
+    }).catch(function () {
+      call = null;
+      subEl.textContent = 'Mic ki ijazat nahi mili';
+      gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
+        '<p style="color:#d7e8df;font-size:17px;margin:0 0 18px">Call ke liye mic zaroori hai.<br>Neeche wala button dabayein, phir Allow karein.</p>' +
+        '<button type="button" id="mi-mic-retry" style="background:#25d366;color:#fff;border:none;border-radius:999px;padding:16px 34px;font-size:18px;font-weight:700;cursor:pointer">Mic Allow karein</button></div>';
+      var rb = document.getElementById('mi-mic-retry');
+      if (rb) rb.addEventListener('click', function () { acceptClientCall(inv); });
+    });
+  }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
     if (e.data && e.data.kind === 'call-cancel' && incoming) hideIncoming();
   });
@@ -1910,10 +2288,18 @@ html{scrollbar-gutter:stable}
     if (m.mediaKind === 'audio') {
       return '<audio data-sr-media="' + id + '" controls preload="metadata" style="max-width:100%"></audio>';
     }
-    return '<a data-sr-media="' + id + '" data-sr-doc="1" download="' + esc(m.mediaName || 'file') + '" ' +
-      'style="display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.05);border-radius:8px;padding:10px;text-decoration:none;color:#111b21">' +
+    var isPdf = /\.pdf$/i.test(m.mediaName || '');
+    return '<div style="background:rgba(0,0,0,.05);border-radius:8px;padding:10px">' +
+      '<div style="display:flex;gap:8px;align-items:center;color:#111b21">' +
       '<span style="font-size:22px">📄</span><span style="word-break:break-word;font-weight:600">' +
-      esc(m.mediaName || 'File') + '</span></a>';
+      esc(m.mediaName || 'File') + '</span></div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+      '<a data-sr-media="' + id + '" data-sr-doc="1" target="_blank" rel="noopener" ' +
+      'style="flex:1;text-align:center;background:#0b6e4f;color:#fff;border-radius:999px;padding:7px 10px;text-decoration:none;font-weight:700;font-size:14px">' +
+      (isPdf ? 'PDF Kholein' : 'Kholein') + '</a>' +
+      '<a data-sr-media="' + id + '" data-sr-doc="1" download="' + esc(m.mediaName || 'file') + '" ' +
+      'style="flex:1;text-align:center;background:#fff;color:#0b6e4f;border:1px solid #0b6e4f;border-radius:999px;padding:7px 10px;text-decoration:none;font-weight:700;font-size:14px">Download</a>' +
+      '</div></div>';
   }
   function hydrateMedia() {
     msgsEl.querySelectorAll('[data-sr-media]').forEach(function (el) {
@@ -1953,11 +2339,13 @@ html{scrollbar-gutter:stable}
           (counts[e] ? ' ' + counts[e] : '') + '</button>';
       }).join('') + '</div>';
   }
+  var lastMsgs = [];
   function renderMsgs(messages) {
     var sig = messages.length + ':' + (messages.length ? messages[messages.length - 1].id : 0) + ':' + messages.map(function (m) { return (m.reactions || []).map(function (r) { return r.userKey + r.reaction; }).join(','); }).join('|');
     if (sig === lastSig) return; // video/audio chalta rahe, dobara render nahi
     var first = lastSig === '';
     lastSig = sig;
+    lastMsgs = messages;
     msgsEl.innerHTML = messages.length ? messages.map(function (m) {
       var own = m.senderKey === myKey();
       var nameHtml = (!own && (openThreadKind === 'group' || openThreadKind === 'smgroup' || m.sender === 'admin'))
@@ -1972,6 +2360,10 @@ html{scrollbar-gutter:stable}
           ? '<div style="font-size:46px;line-height:1.15;text-align:center">' + esc(m.body) + '</div>'
           : '<div style="white-space:pre-wrap;word-break:break-word;font-size:15px;margin-top:' +
             (m.mediaId ? '6px' : '0') + '">' + linkify(esc(m.body)) + '</div>') : '') +
+        (m.body && STICKERS.indexOf(m.body) < 0
+          ? '<div style="margin-top:4px"><button type="button" data-copy-msg="' + m.id + '" ' +
+            'style="border:1px solid #e0e0e0;background:#fff;border-radius:999px;padding:1px 10px;font-size:13px;cursor:pointer">📋 Copy</button></div>'
+          : '') +
         reactionHtml(m) +
         '<div style="font-size:11px;color:#667781;text-align:right;margin-top:2px">' + fmtTime(m.createdAt) + '</div></div></div>';
     }).join('') : '<p style="text-align:center;color:#667781">Abhi koi message nahi. Pehla message likhein.</p>';
@@ -2241,6 +2633,22 @@ html{scrollbar-gutter:stable}
   }
   document.getElementById('sr-chat-send').addEventListener('click', send);
   msgsEl.addEventListener('click', function (e) {
+    var cb = e.target.closest('[data-copy-msg]');
+    if (cb) {
+      var m = lastMsgs.filter(function (x) { return String(x.id) === cb.getAttribute('data-copy-msg'); })[0];
+      if (m && m.body) {
+        var done = function () { statusEl.textContent = 'Copy ho gaya — kahin bhi paste kar lein.'; };
+        try {
+          if (window.MrInsuranceApp && MrInsuranceApp.copyText && MrInsuranceApp.copyText(m.body)) { done(); return; }
+        } catch (err) {}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(m.body).then(done).catch(function () {
+            statusEl.textContent = 'Copy nahi hua — message par ungli rakh kar copy karein.';
+          });
+        }
+      }
+      return;
+    }
     var b = e.target.closest('[data-react]');
     if (!b) return;
     api('/api/sr-chat/react', { method: 'POST',
@@ -2273,6 +2681,16 @@ html{scrollbar-gutter:stable}
   fileInput.addEventListener('change', function () {
     var f = fileInput.files && fileInput.files[0];
     fileInput.value = '';
+    sendChatFile(f);
+  });
+  // Paste: tasveer, PDF ya file copy karke yahan paste karein,
+  // seedha chat mein chali jayegi. Text paste aam tareeqay se.
+  document.addEventListener('paste', function (e) {
+    if (modal.hidden || !openThreadKind) return;
+    var files = (e.clipboardData && e.clipboardData.files) || [];
+    if (files.length) { e.preventDefault(); sendChatFile(files[0]); }
+  });
+  function sendChatFile(f) {
     if (!f || !openThreadKind) return;
     if (f.size > 16 * 1024 * 1024) {
       statusEl.textContent = 'File 16 MB se bari hai. Chhoti file bhejein.';
@@ -2295,7 +2713,7 @@ html{scrollbar-gutter:stable}
         input.value = ''; statusEl.textContent = ''; loadThread();
       })
       .catch(function () { statusEl.textContent = 'File nahi gayi — dobara koshish karein.'; });
-  });
+  }
 })();
 </script>
 
@@ -2345,6 +2763,6 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34f"></script>
+<script src="app.js?v=34j"></script>
 </body>
 </html>
