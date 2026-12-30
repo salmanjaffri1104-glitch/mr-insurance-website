@@ -1,7 +1,7 @@
 {
   "apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk",
-  "notes": "Professional design polish: PC munasib size, call/login/chat saaf khubsurat. Sirf design, functionality waisi hi. App v3.9.",
-  "versionCode": 30,
-  "versionName": "3.9",
-  "frontend": "34l"
+  "notes": "Cloudflare halka: polling smart (call poll 5s, chhupa tab 30s). App v4.0 waisa hi, update nahi.",
+  "versionCode": 31,
+  "versionName": "4.0",
+  "frontend": "34n"
 }

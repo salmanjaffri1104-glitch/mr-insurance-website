@@ -1205,6 +1205,10 @@ html{scrollbar-gutter:stable}
         <button type="button" class="btn btn-primary btn-small" data-call-ali="video">Video</button>
         <button type="button" class="btn btn-ghost btn-small" data-call-ali="voice" style="background:#0b6e4f;color:#fff;border-color:#0b6e4f">Voice</button>
       </div>
+    <div id="mi-call-history" style="margin-top:14px;border-top:1px solid #e9edef;padding-top:10px">
+      <div style="font-weight:700;margin-bottom:6px">Call History</div>
+      <div id="mi-call-history-list" style="max-height:220px;overflow-y:auto;font-size:14px;color:#667781">Load ho raha hai…</div>
+    </div>
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" id="sr-call-close">Band Karein</button>
     </div>
@@ -1685,6 +1689,36 @@ html{scrollbar-gutter:stable}
     }).catch(function () {});
   }
 
+  // v34m (Ali 30 Dec): Receive/call dabate hi Android ka asal
+  // neeche wala Allow dialog PEHLE aaye — apna banaya "Mic Allow"
+  // screen pehle nahi. App mein mic/camera ijazat na ho to bridge
+  // se asal prompt mango aur grant honay tak ruko, phir hi
+  // getUserMedia chalao. Browser mein getUserMedia ka apna prompt
+  // aata hai, wahan seedha aage barho.
+  function ensureCallPermission(wantVideo) {
+    var app = window.MrInsuranceApp;
+    if (!app || !app.micPermission) return Promise.resolve(true);
+    var micOk = false, camOk = true;
+    try { micOk = app.micPermission() === 'granted'; } catch (e) {}
+    try { if (wantVideo && app.camPermission) camOk = app.camPermission() === 'granted'; } catch (e) {}
+    if (micOk && camOk) return Promise.resolve(true);
+    try {
+      if (app.requestCallPermissions) app.requestCallPermissions();
+      else if (app.requestMic) app.requestMic();
+    } catch (e) {}
+    return new Promise(function (resolve) {
+      var n = 0;
+      var t = setInterval(function () {
+        n++;
+        var ok = false;
+        try { ok = app.micPermission() === 'granted'; } catch (e) {}
+        // Mic mil gaya to call jud sakti hai; camera na mile to
+        // awaz par jud jayegi (neeche fallback hai).
+        if (ok) { clearInterval(t); resolve(true); }
+        else if (n > 60) { clearInterval(t); resolve(false); } // 30s
+      }, 500);
+    });
+  }
   // v34k: Mic Allow dabane par app ke andar asal Android prompt
   // (ya hamesha mana ho to Settings) khule; ijazat milte hi
   // khud dobara koshish. Browser mein seedha getUserMedia retry.
@@ -1712,9 +1746,12 @@ html{scrollbar-gutter:stable}
     screenEl.hidden = false;
     var wantVideo = type !== 'voice';
     var audioOpt = HD_AUDIO;
-    navigator.mediaDevices.getUserMedia({
+    ensureCallPermission(wantVideo).then(function (permOk) {
+      if (!permOk) throw Object.assign(new Error('mic'), { name: 'NotAllowedError' });
+      return navigator.mediaDevices.getUserMedia({
       audio: audioOpt,
-      video: wantVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false
+        video: wantVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false
+      });
     }).catch(function (err) {
       // Camera na mile (ijazat/busy) to call receive phir bhi ho:
       // sirf awaz par jud jao.
@@ -2057,7 +2094,49 @@ html{scrollbar-gutter:stable}
     var aliRow = document.getElementById('sr-call-ali-row');
     if (aliRow) aliRow.style.display = isSr ? 'flex' : 'none';
     modal.hidden = false;
+    loadCallHistory();
   });
+  // Call History (v34m, Ali): missed call chat mein nahi, yahan
+  // alag list mein — wapas call bhi yahin se.
+  function loadCallHistory() {
+    var listEl = document.getElementById('mi-call-history-list');
+    if (!listEl) return;
+    api('/api/call-history').then(function (d) {
+      var calls = d.calls || [];
+      if (!calls.length) { listEl.textContent = 'Abhi koi call nahi hui.'; return; }
+      listEl.innerHTML = calls.map(function (c) {
+        var incoming = c.toKey === d.me;
+        var label = c.status === 'missed' ? (incoming ? 'Missed call' : 'Call nahi uthi')
+          : c.status === 'accepted' ? 'Call hui'
+          : c.status === 'rejected' ? 'Reject hui' : 'Band ki gayi';
+        var color = c.status === 'missed' && incoming ? '#c62828' : '#667781';
+        var when = new Date(c.createdAt).toLocaleString('en-GB',
+          { timeZone: 'Asia/Karachi', day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+        var srId = (String(c.room || '').match(/^call-(\d+)$/) || [])[1] || '';
+        return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f2f5">' +
+          '<div style="flex:1;min-width:0"><div style="font-weight:600;color:#111">' +
+          String(incoming ? c.fromName : 'Aap ne call ki').replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div>' +
+          '<div style="color:' + color + ';font-size:13px">' + label + ' · ' +
+          (c.type === 'voice' ? 'Voice' : 'Video') + ' · ' + when + '</div></div>' +
+          '<button type="button" class="btn btn-primary btn-small" data-history-call="' + srId +
+          '" data-history-type="' + c.type + '">Call</button></div>';
+      }).join('');
+      listEl.querySelectorAll('[data-history-call]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var type = b.getAttribute('data-history-type') || 'voice';
+          var srId = b.getAttribute('data-history-call');
+          var me = window.__miMe || {};
+          modal.hidden = true;
+          var body = me.role === 'sr' ? { type: type } : { srId: Number(srId), type: type };
+          api('/api/call-alert', { method: 'POST', body: body }).then(function (d2) {
+            if (!d2.room) { toast('Call nahi lagi — dobara koshish karein.'); return; }
+            startCall(d2.room, type, me.role === 'sr' ? 'Ali Salman' : 'Call', true);
+            myInviteId = d2.inviteId; watchMine(d2.inviteId);
+          }).catch(function () { toast('Network masla hai — dobara koshish karein.'); });
+        });
+      });
+    }).catch(function () { listEl.textContent = 'Call history load nahi hui.'; });
+  }
   if (close && modal) close.addEventListener('click', function () { modal.hidden = true; });
   if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
 
@@ -2095,7 +2174,7 @@ html{scrollbar-gutter:stable}
     mineTimer = setInterval(function () {
       tries++;
       if (!call) { clearInterval(mineTimer); mineTimer = null; return; }
-      if (tries > 56) { // ~45 second na uthi: kaat do, missed call jayegi (v33x)
+      if (tries > 30) { // ~45 second na uthi: kaat do, missed call jayegi (v33x)
         clearInterval(mineTimer); mineTimer = null;
         if (myInviteId && !(call && call.peerSeen)) { toast('Call nahi uthi — missed call bhej di hai.'); endCall(true); }
         return;
@@ -2108,7 +2187,7 @@ html{scrollbar-gutter:stable}
         }
         if (d.mine && d.mine.id === inviteId && d.mine.status === 'accepted') { stopRing(); myInviteId = null; }
       }).catch(function () {});
-    }, 800);
+    }, 1500); // v34n: polling halka
   }
 
   /* ---------- incoming call (poll + deep link) ---------- */
@@ -2169,14 +2248,31 @@ html{scrollbar-gutter:stable}
   }
   swipeButton('mi-inc-receive', -1, doReceive);
   swipeButton('mi-inc-reject', 1, doReject);
-  setInterval(function () {
-    if (!token() || call || window.__miPendingAccept) return;
-    api('/api/call-invite').then(function (d) {
-      if (d.invite) showIncoming(d.invite);
-      else if (d.clientCall) showIncoming(d.clientCall);
-      else if (incoming) hideIncoming();
-    }).catch(function () {});
-  }, 1000);
+  // v34n (Ali 30 Dec): Cloudflare 80% full — polling halka.
+  // Ghanti push se foran aati hai, ye poll sirf backup hai.
+  // Screen nazar aa rahi ho: har 5 second. Tab chhupa ho:
+  // har 30 second. Call baj rahi ho (cancel pakarna hai):
+  // har 2 second. Tab wapas khulte hi foran check.
+  var incPollTimer = null;
+  function incPoll() {
+    if (token() && !call && !window.__miPendingAccept) {
+      api('/api/call-invite').then(function (d) {
+        if (d.invite) showIncoming(d.invite);
+        else if (d.clientCall) showIncoming(d.clientCall);
+        else if (incoming) hideIncoming();
+      }).catch(function () {});
+    }
+    var wait = incoming ? 2000
+      : (document.visibilityState === 'hidden' ? 30000 : 5000);
+    incPollTimer = setTimeout(incPoll, wait);
+  }
+  incPollTimer = setTimeout(incPoll, 1500);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      if (incPollTimer) clearTimeout(incPollTimer);
+      incPoll();
+    }
+  });
   // v34g client WhatsApp call: Receive par SDP answer bana kar
   // worker ko bhejo, worker Meta ko pre_accept + accept karta hai.
   function acceptClientCall(inv) {
@@ -2184,7 +2280,10 @@ html{scrollbar-gutter:stable}
     subEl.textContent = 'Mic ki ijazat… Allow dabayein';
     gridEl.innerHTML = '';
     screenEl.hidden = false;
-    navigator.mediaDevices.getUserMedia({ audio: HD_AUDIO, video: false })
+    ensureCallPermission(false).then(function (permOk) {
+      if (!permOk) throw Object.assign(new Error('mic'), { name: 'NotAllowedError' });
+      return navigator.mediaDevices.getUserMedia({ audio: HD_AUDIO, video: false });
+    })
     .then(function (stream) {
       call = { room: 'client', type: 'voice', stream: stream, peers: {}, knownPeers: {}, orphanIce: {},
                lastSignal: 0, me: 'admin', myName: 'Ali Salman', joinedAt: Date.now(), seenFirstPoll: true, timers: [], clientCallId: inv.id };
@@ -2346,10 +2445,10 @@ html{scrollbar-gutter:stable}
     else badge.hidden = true;
   }
   function checkUnread() {
-    if (!tok()) return;
+    if (!tok() || document.visibilityState === 'hidden') return;
     api('/api/sr-chat/unread').then(function (d) { showBadge(d.unread || 0); }).catch(function () {});
   }
-  setInterval(checkUnread, 30000); setTimeout(checkUnread, 4000);
+  setInterval(checkUnread, 60000); setTimeout(checkUnread, 4000); // v34n: polling halka
   function mediaHtml(m) {
     if (!m.mediaId) return '';
     var id = m.mediaId;
@@ -2404,16 +2503,10 @@ html{scrollbar-gutter:stable}
   function reactionHtml(m) {
     var counts = {};
     (m.reactions || []).forEach(function (r) { counts[r.reaction] = (counts[r.reaction] || 0) + 1; });
-    var mine = '';
-    (m.reactions || []).forEach(function (r) { if (r.userKey === myKey()) mine = r.reaction; });
-    return '<div style="display:flex;gap:4px;margin-top:4px">' +
-      ['👍','❤️','👏'].map(function (e) {
-        return '<button type="button" data-react="' + m.id + '" data-emoji="' + e + '" ' +
-          'title="Appreciate karein" style="border:1px solid ' + (mine === e ? '#0b6e4f' : '#e0e0e0') +
-          ';background:' + (mine === e ? '#dcf8c6' : '#fff') +
-          ';border-radius:999px;padding:1px 7px;font-size:13px;cursor:pointer">' + e +
-          (counts[e] ? ' ' + counts[e] : '') + '</button>';
-      }).join('') + '</div>';
+    var parts = Object.keys(counts).map(function (e) { return e + (counts[e] > 1 ? ' ' + counts[e] : ''); });
+    if (!parts.length) return '';
+    return '<div style="margin-top:2px"><span style="background:#fff;border:1px solid #e9edef;border-radius:999px;padding:0 7px;font-size:13px;box-shadow:0 1px 1px rgba(0,0,0,.1)">' +
+      parts.join(' ') + '</span></div>';
   }
   var lastMsgs = [];
   function renderMsgs(messages) {
@@ -2430,16 +2523,12 @@ html{scrollbar-gutter:stable}
           esc(m.senderName || '') + (m.sender === 'admin' ? ' ★' : '') + '</div>'
         : '';
       return '<div style="display:flex;justify-content:' + (own ? 'flex-end' : 'flex-start') + ';margin:4px 0">' +
-        '<div style="max-width:82%;background:' + (own ? '#dcf8c6' : '#fff') + ';border-radius:10px;padding:8px 10px;box-shadow:0 1px 1px rgba(0,0,0,.12)">' +
+        '<div data-msg-bubble="' + m.id + '" style="max-width:82%;background:' + (own ? '#dcf8c6' : '#fff') + ';border-radius:10px;padding:8px 10px;box-shadow:0 1px 1px rgba(0,0,0,.12);cursor:pointer;-webkit-user-select:none;user-select:none">' +
         nameHtml + mediaHtml(m) +
         (m.body ? (STICKERS.indexOf(m.body) >= 0
           ? '<div style="font-size:46px;line-height:1.15;text-align:center">' + esc(m.body) + '</div>'
           : '<div style="white-space:pre-wrap;word-break:break-word;font-size:15px;margin-top:' +
             (m.mediaId ? '6px' : '0') + '">' + linkify(esc(m.body)) + '</div>') : '') +
-        (m.body && STICKERS.indexOf(m.body) < 0
-          ? '<div style="margin-top:4px"><button type="button" data-copy-msg="' + m.id + '" ' +
-            'style="border:1px solid #e0e0e0;background:#fff;border-radius:999px;padding:1px 10px;font-size:13px;cursor:pointer">📋 Copy</button></div>'
-          : '') +
         reactionHtml(m) +
         '<div style="font-size:11px;color:#667781;text-align:right;margin-top:2px">' + fmtTime(m.createdAt) + '</div></div></div>';
     }).join('') : '<p style="text-align:center;color:#667781">Abhi koi message nahi. Pehla message likhein.</p>';
@@ -2506,7 +2595,7 @@ html{scrollbar-gutter:stable}
     statusEl.textContent = '';
     loadThread();
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(loadThread, 5000);
+    pollTimer = setInterval(function () { if (document.visibilityState !== 'hidden') loadThread(); }, 5000); // v34n: chhupa tab poll nahi
     setTimeout(function () { input.focus(); }, 100);
   }
   function rowHtml(kind, srId, name, lastBody, unread, avatar, groupId) {
@@ -2707,6 +2796,95 @@ html{scrollbar-gutter:stable}
       })
       .catch(function () { input.value = text; statusEl.textContent = 'Network masla hai — dobara koshish karein.'; });
   }
+  // Professional chat options (v34m, Ali): message long-press /
+  // right-click par WhatsApp jaisa menu — reaction, Copy, Reply,
+  // Forward, Delete. Bahir koi likha button nahi.
+  var msgMenu = document.createElement('div');
+  msgMenu.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center';
+  document.body.appendChild(msgMenu);
+  function closeMsgMenu() { msgMenu.style.display = 'none'; msgMenu.innerHTML = ''; }
+  msgMenu.addEventListener('click', function (e) { if (e.target === msgMenu) closeMsgMenu(); });
+  function openMsgMenu(m) {
+    var own = m.senderKey === myKey();
+    var canDelete = own || (window.__miMe && window.__miMe.role === 'admin');
+    var item = function (act, label, color) {
+      return '<button type="button" data-menu-act="' + act + '" style="display:block;width:100%;text-align:left;background:none;border:none;padding:14px 20px;font-size:16px;cursor:pointer;color:' + (color || '#111') + '">' + label + '</button>';
+    };
+    msgMenu.innerHTML = '<div style="background:#fff;width:min(420px,96vw);border-radius:18px 18px 0 0;padding:10px 0 18px;box-shadow:0 -4px 24px rgba(0,0,0,.25)">' +
+      '<div style="display:flex;justify-content:space-around;padding:6px 12px 10px;border-bottom:1px solid #f0f2f5">' +
+      ['👍','❤️','👏','😊','🎉'].map(function (e) {
+        return '<button type="button" data-menu-react="' + e + '" style="background:#f0f2f5;border:none;border-radius:50%;width:48px;height:48px;font-size:24px;cursor:pointer">' + e + '</button>';
+      }).join('') + '</div>' +
+      (m.body ? item('copy', '📋&nbsp; Copy') : '') +
+      item('reply', '↩&nbsp; Reply') +
+      (m.body ? item('forward', '➡&nbsp; Forward') : '') +
+      (canDelete ? item('delete', '🗑&nbsp; Delete', '#c62828') : '') +
+      '</div>';
+    msgMenu.style.display = 'flex';
+    msgMenu.querySelectorAll('[data-menu-react]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        closeMsgMenu();
+        var emoji = b.getAttribute('data-menu-react');
+        if (['👍','❤️','👏'].indexOf(emoji) < 0) emoji = '👍';
+        api('/api/sr-chat/react', { method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messageId: Number(m.id), reaction: emoji }) })
+          .then(function () { lastSig = ''; loadThread(); }).catch(function () {});
+      });
+    });
+    msgMenu.querySelectorAll('[data-menu-act]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-menu-act');
+        closeMsgMenu();
+        if (act === 'copy' || act === 'forward') {
+          var done = function () {
+            statusEl.textContent = act === 'copy'
+              ? 'Copy ho gaya — kahin bhi paste kar lein.'
+              : 'Forward ke liye copy ho gaya — doosri chat khol kar paste karein.';
+          };
+          try {
+            if (window.MrInsuranceApp && MrInsuranceApp.copyText && MrInsuranceApp.copyText(m.body)) { done(); return; }
+          } catch (err) {}
+          if (navigator.clipboard && navigator.clipboard.writeText)
+            navigator.clipboard.writeText(m.body).then(done).catch(function () {});
+        } else if (act === 'reply') {
+          var q = (m.body || (m.mediaKind === 'image' ? 'Photo' : 'File')).slice(0, 80);
+          input.value = '↩ ' + (m.senderName || '') + ': "' + q + '"\n';
+          input.focus();
+        } else if (act === 'delete') {
+          if (!confirm('Ye message delete kar dein?')) return;
+          api('/api/sr-chat/delete', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messageId: Number(m.id) }) })
+            .then(function (d) {
+              if (d && d.error) { statusEl.textContent = d.error; return; }
+              statusEl.textContent = 'Message delete ho gaya.';
+              lastSig = ''; loadThread();
+            })
+            .catch(function () { statusEl.textContent = 'Delete nahi hua — dobara koshish karein.'; });
+        }
+      });
+    });
+  }
+  var pressTimer = null;
+  msgsEl.addEventListener('pointerdown', function (e) {
+    var bub = e.target.closest('[data-msg-bubble]');
+    if (!bub) return;
+    pressTimer = setTimeout(function () {
+      var m = lastMsgs.filter(function (x) { return String(x.id) === bub.getAttribute('data-msg-bubble'); })[0];
+      if (m) openMsgMenu(m);
+    }, 450);
+  });
+  ['pointerup','pointercancel','pointermove'].forEach(function (ev) {
+    msgsEl.addEventListener(ev, function () { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } });
+  });
+  msgsEl.addEventListener('contextmenu', function (e) {
+    var bub = e.target.closest('[data-msg-bubble]');
+    if (!bub) return;
+    e.preventDefault();
+    var m = lastMsgs.filter(function (x) { return String(x.id) === bub.getAttribute('data-msg-bubble'); })[0];
+    if (m) openMsgMenu(m);
+  });
   document.getElementById('sr-chat-send').addEventListener('click', send);
   msgsEl.addEventListener('click', function (e) {
     var cb = e.target.closest('[data-copy-msg]');
@@ -2723,6 +2901,21 @@ html{scrollbar-gutter:stable}
           });
         }
       }
+      return;
+    }
+    var db = e.target.closest('[data-delete-msg]');
+    if (db) {
+      if (!confirm('Ye message delete kar dein?')) return;
+      db.disabled = true;
+      api('/api/sr-chat/delete', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId: Number(db.getAttribute('data-delete-msg')) }) })
+        .then(function (d) {
+          if (d && d.error) { statusEl.textContent = d.error; db.disabled = false; return; }
+          statusEl.textContent = 'Message delete ho gaya.';
+          lastSig = ''; loadThread();
+        })
+        .catch(function () { statusEl.textContent = 'Delete nahi hua — dobara koshish karein.'; db.disabled = false; });
       return;
     }
     var b = e.target.closest('[data-react]');
@@ -2839,7 +3032,7 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34l"></script>
+<script src="app.js?v=34n"></script>
 
 <!-- v34l PROFESSIONAL DESIGN (Ali 30 Dec): sirf design/size/CSS.
      Functionality code bilkul nahi chheda, app.js same hai. -->

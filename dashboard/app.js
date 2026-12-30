@@ -392,11 +392,11 @@
     inboxPollTimer = setInterval(function () {
       if (document.visibilityState === 'hidden') return;
       pollTick++;
-      // D1 fix v31v: Inbox par har 20s sirf naye message, doosre tab
-      // par har 60s. Push notification foran aati hai, poll sirf backup.
+      // D1 fix v31v + v34n halka: Inbox par har 30s sirf naye
+      // message, doosre tab par har 90s. Push foran aati hai.
       if (state.tab !== 'inbox' && pollTick % 3 !== 0) return;
       pollInbox();
-    }, 20000);
+    }, 30000);
     window.addEventListener('online', pollInbox);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') pollInbox();
