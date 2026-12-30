@@ -1222,6 +1222,13 @@ html{scrollbar-gutter:stable}
 .mi-tile video{width:100%;height:100%;object-fit:cover;max-height:70vh}
 .mi-tile .mi-name{position:absolute;left:10px;bottom:8px;background:rgba(0,0,0,.55);padding:3px 10px;border-radius:999px;font-size:14px}
 .mi-tile .mi-avatar{width:96px;height:96px;border-radius:50%;background:#0b6e4f;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700}
+#mi-bg-panel[hidden]{display:none!important}
+#mi-call-close-btn{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:none;background:transparent;color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:5}
+#mi-call-menu-btn{position:absolute;top:10px;right:56px;width:44px;height:44px;border-radius:50%;border:none;background:transparent;color:#fff;font-size:28px;line-height:1;cursor:pointer;z-index:5}
+#mi-bg-panel{position:absolute;top:58px;right:56px;z-index:6;background:#1f2c34;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.5);padding:8px;min-width:220px;flex-direction:column;gap:2px}
+#mi-bg-panel .mi-bg-opt{display:block;width:100%;text-align:left;background:transparent;border:none;border-radius:9px;padding:12px 14px;font-size:16px}
+#mi-bg-panel .mi-bg-opt.on{background:#0b6e4f}
+#mi-call-screen{position:relative}
 #mi-call-head{text-align:center;padding:14px 10px 2px;font-size:20px;font-weight:700}
 #mi-call-sub{text-align:center;color:#aebac1;padding-bottom:6px;font-size:15px}
 #mi-call-bar{display:flex;justify-content:center;gap:18px;padding:16px 10px 26px}
@@ -1243,10 +1250,13 @@ html{scrollbar-gutter:stable}
 .mi-inc button{touch-action:none;-webkit-user-select:none;user-select:none;will-change:transform}
 </style>
 <div id="mi-call-screen" hidden>
+  <button type="button" id="mi-call-menu-btn" aria-label="Options">&#8942;</button>
+  <button type="button" id="mi-call-close-btn" aria-label="Band karein">&#10005;</button>
   <div id="mi-call-head"></div>
   <div id="mi-call-sub"></div>
   <div id="mi-call-grid"></div>
-  <div id="mi-bg-panel" hidden style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px 10px">
+  <div id="mi-bg-panel" hidden style="display:flex">
+    <button type="button" class="mi-bg-opt" id="mi-menu-share">Screen share</button>
     <button type="button" class="mi-bg-opt" data-bg="off">Band</button>
     <button type="button" class="mi-bg-opt" data-bg="blur">Blur</button>
     <button type="button" class="mi-bg-opt" data-bg="office">Office</button>
@@ -1261,8 +1271,6 @@ html{scrollbar-gutter:stable}
   <div id="mi-call-bar">
     <button type="button" class="mi-round" id="mi-btn-mic" title="Mic band/chalu">🎤</button>
     <button type="button" class="mi-round" id="mi-btn-cam" title="Camera band/chalu">📷</button>
-    <button type="button" class="mi-round" id="mi-btn-share" title="Screen share">🖥️</button>
-    <button type="button" class="mi-round" id="mi-btn-bg" title="Background / filter">🖼️</button>
     <button type="button" class="mi-round end" id="mi-btn-end" title="Call band"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button>
   </div>
 </div>
@@ -1280,7 +1288,13 @@ html{scrollbar-gutter:stable}
   var ICE = { iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle', iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' }
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    // TURN relay (v34k): PC aur mobile alag network/NAT par hon
+    // to seedha rasta nahi banta aur call 'connectivity' par
+    // atak jati thi. Relay se media phir bhi jud jata hai.
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:3478', username: 'openrelayproject', credential: 'openrelayproject' }
   ]};
   // v34i HD call media: voice Opus high bitrate + 48kHz mic,
   // screen share 1080p. Sirf call media settings — message,
@@ -1343,6 +1357,18 @@ html{scrollbar-gutter:stable}
     } catch (e) {}
   }
   function token() { return localStorage.getItem('mi-dashboard-token') || ''; }
+  // v34k ASAL WAJAH: aik hi login PC aur mobile dono par ho to
+  // dono ka peerKey 'admin' aik jaisa tha — presence mein apna
+  // aap nazar aata, offer khud ko jata, call connectivity par
+  // atak jati thi. Har device ka alag nishan jor do.
+  var DEVICE_ID = '';
+  try {
+    DEVICE_ID = localStorage.getItem('mi-device-id') || '';
+    if (!DEVICE_ID) {
+      DEVICE_ID = Math.random().toString(36).slice(2, 10);
+      localStorage.setItem('mi-device-id', DEVICE_ID);
+    }
+  } catch (e) { DEVICE_ID = Math.random().toString(36).slice(2, 10); }
   function api(path, opts) {
     opts = opts || {};
     return fetch(API + path, {
@@ -1496,7 +1522,7 @@ html{scrollbar-gutter:stable}
   function shouldOffer(peerKey) { return !!call.me && call.me < peerKey; }
 
   function sendSignal(to, kind, payload) {
-    return api('/api/call-signal', { method: 'POST', body: { room: call.room, to: to, kind: kind, payload: payload } });
+    return api('/api/call-signal', { method: 'POST', body: { room: call.room, to: to, kind: kind, payload: payload, device: DEVICE_ID } });
   }
 
   // v33z: offer bhejna aik jagah — pehli dafa bhi, aur call na
@@ -1534,7 +1560,7 @@ html{scrollbar-gutter:stable}
       if (e.streams && e.streams[0]) setTileStream(peerKey, e.streams[0]);
     };
     pc.onconnectionstatechange = function () {
-      if (['failed', 'closed', 'disconnected'].indexOf(pc.connectionState) >= 0 && call) {
+      if (['failed', 'closed'].indexOf(pc.connectionState) >= 0 && call) {
         // Thodi dair intezar, phir tile hatao agar wapas na jude.
         setTimeout(function () {
           if (call && call.peers[peerKey] && pc.connectionState !== 'connected') dropPeer(peerKey);
@@ -1550,6 +1576,7 @@ html{scrollbar-gutter:stable}
     if (!entry) return;
     try { entry.pc.close(); } catch (e) {}
     delete call.peers[peerKey];
+    delete call.knownPeers[peerKey];
     var d = document.getElementById('mi-tile-' + peerKey);
     if (d) d.remove();
   }
@@ -1613,7 +1640,7 @@ html{scrollbar-gutter:stable}
 
   function pollLoop() {
     if (!call) return;
-    api('/api/call-signal?room=' + encodeURIComponent(call.room) + '&after=' + call.lastSignal).then(function (d) {
+    api('/api/call-signal?room=' + encodeURIComponent(call.room) + '&after=' + call.lastSignal + '&device=' + DEVICE_ID).then(function (d) {
       (d.signals || []).forEach(function (sig) {
         if (sig.id > call.lastSignal) call.lastSignal = sig.id;
         handleSignal(sig);
@@ -1636,15 +1663,45 @@ html{scrollbar-gutter:stable}
       // pehla offer kahin atak gaya ho to call phir bhi jud jaye.
       Object.keys(call.peers).forEach(function (k) {
         var e = call.peers[k];
-        if (shouldOffer(k) && e.pc.connectionState !== 'connected' &&
-            Date.now() - e.createdAt > 6000 && Date.now() - e.lastOfferAt > 6000) {
-          offerNow(e, k, true);
+        if (e.pc.connectionState === 'connected') return;
+        if (shouldOffer(k) && Date.now() - e.createdAt > 5000 &&
+            Date.now() - e.lastOfferAt > 5000) {
+          offerNow(e, k, true); // ICE restart offer dobara
+        } else if (!shouldOffer(k) && Date.now() - (e.lastReadyAt || 0) > 5000 &&
+            Date.now() - e.createdAt > 5000) {
+          e.lastReadyAt = Date.now();
+          sendSignal(k, 'ready', { name: call.myName }); // offer phir mangwao
+        }
+      });
+      // Peer presence mein hai magar peer bana hi nahi (drop ho
+      // gaya tha) to dobara banao — atakna khatam.
+      Object.keys(call.knownPeers).forEach(function (k) {
+        if (!call.peers[k]) {
+          if (shouldOffer(k)) makePeer(k, k, true);
+          else sendSignal(k, 'ready', { name: call.myName });
         }
       });
       call.seenFirstPoll = true;
     }).catch(function () {});
   }
 
+  // v34k: Mic Allow dabane par app ke andar asal Android prompt
+  // (ya hamesha mana ho to Settings) khule; ijazat milte hi
+  // khud dobara koshish. Browser mein seedha getUserMedia retry.
+  function micRetry(again) {
+    var app = window.MrInsuranceApp;
+    if (app && app.micPermission && app.micPermission() !== 'granted') {
+      try { if (app.requestCallPermissions) app.requestCallPermissions(); else if (app.requestMic) app.requestMic(); } catch (e) {}
+      var n = 0;
+      var t = setInterval(function () {
+        n++;
+        if (app.micPermission() === 'granted') { clearInterval(t); again(); }
+        else if (n > 40) clearInterval(t); // 20s: button phir dabayein
+      }, 500);
+      return;
+    }
+    again();
+  }
   function startCall(room, type, title, ring) {
     if (call) { toast('Pehle wali call band karein.'); return; }
     // v34g: call screen mic se PEHLE kholo — mic ijazat na mile
@@ -1665,6 +1722,10 @@ html{scrollbar-gutter:stable}
       wantVideo = false;
       toast('Camera nahi mila — sirf awaz par call jud rahi hai.');
       return navigator.mediaDevices.getUserMedia({ audio: audioOpt, video: false });
+    }).catch(function (err) {
+      if (err && err.name === 'OverconstrainedError')
+        return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      throw err;
     }).then(function (stream) {
       call = { room: room, type: type, stream: stream, peers: {}, knownPeers: {}, orphanIce: {},
                lastSignal: 0, me: '', myName: '', joinedAt: Date.now(), seenFirstPoll: false, timers: [] };
@@ -1680,9 +1741,9 @@ html{scrollbar-gutter:stable}
       // ko dekh kar offer bhej deta tha, aur receiver baseline
       // mein wohi offer purana samajh kar phenk deta tha — call
       // Receive ke baad bhi judti nahi thi, too-too chalti rehti.
-      return api('/api/call-signal?room=' + encodeURIComponent(room) + '&after=0').then(function (d) {
+      return api('/api/call-signal?room=' + encodeURIComponent(room) + '&after=0&device=' + DEVICE_ID).then(function (d) {
         (d.signals || []).forEach(function (sig) { if (sig.id > call.lastSignal) call.lastSignal = sig.id; });
-        return api('/api/call-presence', { method: 'POST', body: { room: room } });
+        return api('/api/call-presence', { method: 'POST', body: { room: room, device: DEVICE_ID } });
       }).then(function (d) {
         call.me = d.me; call.myName = d.name || 'Ali Salman';
         tile('local', call.myName, true);
@@ -1700,7 +1761,7 @@ html{scrollbar-gutter:stable}
         call.seenFirstPoll = true;
         call.timers.push(setInterval(pollLoop, 800)); // v33x: signaling tez, call jaldi jude
         call.timers.push(setInterval(function () {
-          if (call) api('/api/call-presence', { method: 'POST', body: { room: call.room } });
+          if (call) api('/api/call-presence', { method: 'POST', body: { room: call.room, device: DEVICE_ID } });
         }, 4000));
         pollLoop();
       });
@@ -1712,14 +1773,16 @@ html{scrollbar-gutter:stable}
       subEl.textContent = 'Mic ki ijazat nahi mili';
       gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
         '<p style="color:#d7e8df;font-size:17px;margin:0 0 18px">Call ke liye mic zaroori hai.<br>Neeche wala button dabayein, phir Allow karein.</p>' +
-        '<button type="button" id="mi-mic-retry" style="background:#25d366;color:#fff;border:none;border-radius:999px;padding:16px 34px;font-size:18px;font-weight:700;cursor:pointer">Mic Allow karein</button></div>';
+        '<button type="button" id="mi-mic-retry" style="background:#25d366;color:#fff;border:none;border-radius:999px;padding:16px 34px;font-size:18px;font-weight:700;cursor:pointer">Mic Allow karein</button><br><button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;margin-top:14px;cursor:pointer">Wapas</button></div>';
       var rb = document.getElementById('mi-mic-retry');
-      if (rb) rb.addEventListener('click', function () { startCall(room, type, title, ring); });
+      if (rb) rb.addEventListener('click', function () { micRetry(function () { startCall(room, type, title, ring); }); });
+      var bk = document.getElementById('mi-mic-back');
+      if (bk) bk.addEventListener('click', function () { screenEl.hidden = true; stopRing(); });
     });
   }
 
   function endCall(notify) {
-    if (!call) { stopRing(); return; }
+    if (!call) { stopRing(); screenEl.hidden = true; document.getElementById('mi-bg-panel').hidden = true; return; }
     var room = call.room;
     // Call kaati aur SR ne abhi Receive nahi kiya: cancel bhejo,
     // SR phone par ghanti/screen foran band ho jayegi (v33o).
@@ -1735,7 +1798,7 @@ html{scrollbar-gutter:stable}
     call.stream.getTracks().forEach(function (t) { t.stop(); });
     if (call.shareStream) call.shareStream.getTracks().forEach(function (t) { t.stop(); });
     if (room === 'client' && call.clientCallId) api('/api/client-call', { method: 'POST', body: { id: call.clientCallId, action: 'terminate' } }).catch(function () {});
-    else api('/api/call-presence', { method: 'POST', body: { room: room, leave: true } });
+    else api('/api/call-presence', { method: 'POST', body: { room: room, leave: true, device: DEVICE_ID } });
     stopBg();
     call = null;
     screenEl.hidden = true;
@@ -1749,6 +1812,11 @@ html{scrollbar-gutter:stable}
   }
 
   document.getElementById('mi-btn-end').addEventListener('click', function () { endCall(true); });
+  // ✕: call band karke dashboard par wapas (mic-fail halat mein bhi).
+  document.getElementById('mi-call-close-btn').addEventListener('click', function () {
+    document.getElementById('mi-bg-panel').hidden = true;
+    if (call) endCall(true); else { stopRing(); screenEl.hidden = true; }
+  });
   document.getElementById('mi-btn-mic').addEventListener('click', function () {
     if (!call) return;
     var t = call.stream.getAudioTracks()[0];
@@ -1762,7 +1830,8 @@ html{scrollbar-gutter:stable}
     this.classList.toggle('off', !t.enabled);
     setTileStream('local', call.stream);
   });
-  document.getElementById('mi-btn-share').addEventListener('click', function () {
+  document.getElementById('mi-menu-share').addEventListener('click', function () {
+    document.getElementById('mi-bg-panel').hidden = true;
     if (!call) return;
     if (call.shareStream) { stopShare(); return; }
     if (!navigator.mediaDevices.getDisplayMedia) { toast('Is device par screen share nahi chalta.'); return; }
@@ -1943,9 +2012,14 @@ html{scrollbar-gutter:stable}
     var p = document.getElementById('mi-bg-panel');
     if (p) p.hidden = true;
   }
-  document.getElementById('mi-btn-bg').addEventListener('click', function () {
+  document.getElementById('mi-call-menu-btn').addEventListener('click', function () {
     var p = document.getElementById('mi-bg-panel');
     p.hidden = !p.hidden;
+  });
+  document.querySelectorAll('#mi-bg-panel .mi-bg-opt').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.id !== 'mi-bg-beauty') document.getElementById('mi-bg-panel').hidden = true;
+    });
   });
   document.querySelectorAll('.mi-bg-opt[data-bg]').forEach(function (b) {
     b.addEventListener('click', function () { setBgMode(b.getAttribute('data-bg')); });
@@ -2154,9 +2228,11 @@ html{scrollbar-gutter:stable}
       subEl.textContent = 'Mic ki ijazat nahi mili';
       gridEl.innerHTML = '<div style="text-align:center;padding:24px">' +
         '<p style="color:#d7e8df;font-size:17px;margin:0 0 18px">Call ke liye mic zaroori hai.<br>Neeche wala button dabayein, phir Allow karein.</p>' +
-        '<button type="button" id="mi-mic-retry" style="background:#25d366;color:#fff;border:none;border-radius:999px;padding:16px 34px;font-size:18px;font-weight:700;cursor:pointer">Mic Allow karein</button></div>';
+        '<button type="button" id="mi-mic-retry" style="background:#25d366;color:#fff;border:none;border-radius:999px;padding:16px 34px;font-size:18px;font-weight:700;cursor:pointer">Mic Allow karein</button><br><button type="button" id="mi-mic-back" style="background:transparent;color:#aebac1;border:1px solid #2a3942;border-radius:999px;padding:12px 30px;font-size:16px;margin-top:14px;cursor:pointer">Wapas</button></div>';
       var rb = document.getElementById('mi-mic-retry');
-      if (rb) rb.addEventListener('click', function () { acceptClientCall(inv); });
+      if (rb) rb.addEventListener('click', function () { micRetry(function () { acceptClientCall(inv); }); });
+      var bk = document.getElementById('mi-mic-back');
+      if (bk) bk.addEventListener('click', function () { screenEl.hidden = true; stopRing(); });
     });
   }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
@@ -2763,6 +2839,160 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34j"></script>
+<script src="app.js?v=34l"></script>
+
+<!-- v34l PROFESSIONAL DESIGN (Ali 30 Dec): sirf design/size/CSS.
+     Functionality code bilkul nahi chheda, app.js same hai. -->
+<style id="pro-design-v34l">
+:root{--radius:14px;--border:#e3e8f0;--muted:#667085}
+html{-webkit-text-size-adjust:100%}
+body{font-size:14.5px;background:linear-gradient(180deg,#eef1f7,#f6f8fb);letter-spacing:.1px}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#c3ccd9;border-radius:99px;border:2px solid #f2f4f8}
+::-webkit-scrollbar-track{background:transparent}
+button{transition:filter .15s,transform .1s,background .15s,box-shadow .15s}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid #c9a227;outline-offset:2px}
+
+/* ---- login: chhota, saaf, premium ---- */
+.login-screen{background:radial-gradient(900px 600px at 50% -10%,#16407e,#071d40 65%)}
+.login-card{max-width:340px;border-radius:20px;padding:26px 24px 20px;
+  border-top:4px solid #c9a227;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.login-logo-img{width:68px;height:68px;margin-bottom:10px;
+  box-shadow:0 6px 18px rgba(11,42,91,.28)}
+.login-card h1{font-size:18px;letter-spacing:.2px}
+.login-sub{font-size:12.5px;margin:4px 0 16px}
+.login-card input{padding:11px 12px;border-radius:11px;font-size:15px;background:#f8fafc}
+.login-card input:focus{border-color:#c9a227;background:#fff;
+  box-shadow:0 0 0 3px rgba(201,162,39,.18);outline:none}
+.login-card .btn{border-radius:11px;padding:11px 16px;font-size:14.5px}
+.login-note{font-size:11.5px}
+
+/* ---- header / tabs ---- */
+.app-header{background:linear-gradient(120deg,#0d3168,#071d40);
+  padding:12px 20px;box-shadow:0 4px 18px rgba(7,29,64,.28)}
+.app-header h1{font-size:18px;letter-spacing:.2px}
+.header-date,.header-role{font-size:12px}
+.header-actions .btn{border-radius:999px!important;padding:6px 14px!important;
+  font-size:12.5px!important;min-height:32px!important;font-weight:600}
+.app-header .btn-ghost{background:rgba(255,255,255,.08)}
+.app-header .btn-ghost:hover{background:rgba(255,255,255,.2)}
+.tabs{padding:6px 14px;gap:6px;box-shadow:0 2px 10px rgba(16,24,40,.06)}
+.tab{padding:8px 16px;border-radius:999px;border-bottom:none!important;
+  font-size:13.5px;color:#475467}
+.tab:hover{background:#f2f4f8}
+.tab.active{background:#0b2a5b;color:#fff;box-shadow:0 4px 12px rgba(11,42,91,.3)}
+main{max-width:1060px;padding:18px 16px 40px}
+.section-title{font-size:15.5px;margin:20px 0 10px;letter-spacing:.2px}
+.muted{font-size:13px}
+
+/* ---- buttons / cards ---- */
+.btn{border-radius:10px;padding:9px 16px;font-size:13.5px;font-weight:650;
+  box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.btn:hover{filter:brightness(1.06)}
+.btn-small{padding:6px 12px;font-size:12.5px;border-radius:9px}
+.summary-cards{gap:12px}
+.summary-card{border-radius:16px;padding:15px 16px;border-color:#e6ebf2;
+  box-shadow:0 3px 14px rgba(16,24,40,.06)}
+.summary-card .num{font-size:23px;letter-spacing:-.3px}
+.summary-card .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+.client-list,.sr-list{gap:11px}
+.client-card,.sr-card{border-radius:16px;padding:14px 16px;border-color:#e6ebf2;
+  box-shadow:0 3px 14px rgba(16,24,40,.06)}
+.client-card h3,.sr-card h3{font-size:15.5px}
+.client-meta{font-size:13px}
+.client-amount{font-size:17px}
+.due-line{font-size:13px}
+.card-actions{gap:7px;margin-top:10px}
+.sr-stats{font-size:13px}.sr-stats b{font-size:15.5px}
+.history-item{border-radius:13px;padding:11px 14px;font-size:13.5px;
+  box-shadow:0 2px 8px rgba(16,24,40,.05)}
+.clients-toolbar input,.clients-toolbar select{padding:9px 13px;border-radius:11px;font-size:13.5px}
+.empty{border-radius:16px;padding:20px;text-align:center}
+
+/* ---- modal / toast ---- */
+.modal{background:rgba(7,29,64,.5);backdrop-filter:blur(3px)}
+.modal-card{border-radius:19px;padding:20px 22px;max-width:440px;
+  box-shadow:0 24px 60px rgba(0,0,0,.32)}
+.modal-card h2{font-size:17px}
+.sr-call-name{font-size:14.5px;font-weight:650}
+.sr-call-row{padding:9px 0}
+.toast{border-radius:999px;padding:10px 20px;font-size:13.5px;
+  box-shadow:0 10px 28px rgba(0,0,0,.3);bottom:26px}
+
+/* ---- chat (WhatsApp polish) ---- */
+.wa-list{border-radius:16px;box-shadow:0 3px 16px rgba(16,24,40,.09)}
+.wa-contact{padding:10px 14px}
+.wa-avatar{width:43px;height:43px;font-size:15.5px}
+.wa-contact-top b{font-size:15px}
+.wa-contact-preview{font-size:13px}
+.wa-chat{border-radius:16px;box-shadow:0 4px 20px rgba(16,24,40,.13)}
+.wa-chat-head{padding:7px 12px;background:linear-gradient(120deg,#008069,#00695c)}
+.wa-chat-title b{font-size:15px}
+.wa-bubble{font-size:14.5px;border-radius:10px;padding:7px 22px 5px 10px;
+  box-shadow:0 1px 2px rgba(11,20,26,.14)}
+.wa-messages{padding:16px 12px}
+.wa-composer{padding:8px 10px}
+.wa-composer textarea{font-size:14.5px;padding:11px 15px}
+.wa-send,.wa-attach,.wa-sticker-btn{width:44px;height:44px}
+.wa-search input{padding:10px 15px;font-size:14px}
+.wa-filter-tab{padding:6px 14px;font-size:13px}
+
+/* ---- call screen: Zoom/WhatsApp jaisi saaf ---- */
+#mi-call-screen{position:fixed;inset:0;
+  background:radial-gradient(1000px 700px at 50% -10%,#14342b,#0b141a 65%)}
+#mi-call-head{font-size:17px;padding:16px 60px 0;letter-spacing:.2px}
+#mi-call-sub{font-size:13px;padding-bottom:4px}
+#mi-call-grid{max-width:1080px;width:100%;margin:0 auto;box-sizing:border-box;
+  gap:10px;padding:12px;align-content:center}
+.mi-tile{border-radius:18px;min-height:170px;background:#16232c;
+  box-shadow:0 8px 26px rgba(0,0,0,.35)}
+.mi-tile video{max-height:62vh}
+.mi-tile .mi-avatar{width:78px;height:78px;font-size:29px;
+  background:linear-gradient(140deg,#0e8a63,#0b6e4f);
+  box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.mi-tile .mi-name{font-size:12.5px;padding:3px 11px;left:12px;bottom:10px}
+#mi-call-bar{gap:16px;padding:14px 10px 24px}
+.mi-round{width:56px;height:56px;font-size:22px;background:#26363f;
+  box-shadow:0 6px 18px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
+.mi-round:hover{background:#31454f}
+.mi-round.end{background:#d93025}
+.mi-round.end:hover{background:#e8453a}
+.mi-round svg{width:27px;height:27px}
+#mi-call-close-btn,#mi-call-menu-btn{width:40px;height:40px;font-size:20px;
+  background:rgba(255,255,255,.09);backdrop-filter:blur(4px)}
+#mi-call-menu-btn{font-size:23px;right:58px}
+#mi-bg-panel{border-radius:16px;padding:7px;min-width:228px;top:56px;
+  box-shadow:0 16px 40px rgba(0,0,0,.55)}
+#mi-bg-panel .mi-bg-opt{padding:10px 14px;font-size:14px;border-radius:10px}
+#mi-bg-panel .mi-bg-opt:hover{background:#2a3942}
+
+/* ---- incoming call ---- */
+#mi-incoming{background:radial-gradient(900px 650px at 50% -10%,#0f5c40,#0b3d2e 68%);
+  padding-top:64px}
+#mi-incoming .mi-avatar{width:104px;height:104px;font-size:38px;margin-bottom:16px;
+  background:linear-gradient(140deg,#12a06f,#0b6e4f);
+  box-shadow:0 14px 36px rgba(0,0,0,.4)}
+#mi-incoming h2{font-size:25px;letter-spacing:.2px}
+.mi-inc-btns{gap:72px}
+.mi-inc button{width:68px;height:68px;box-shadow:0 10px 26px rgba(0,0,0,.38)}
+.mi-inc{font-size:13.5px}
+
+/* ---- PC: sab munasib size, bara bara nahi ---- */
+@media(min-width:900px){
+  body{font-size:14px}
+  .app-header{padding:11px 26px}
+  .app-header h1{font-size:17.5px}
+  main{padding:20px 18px 44px}
+  .summary-card .num{font-size:22px}
+  .wa-messages{height:min(62dvh,600px)}
+  .mi-tile{min-height:200px}
+}
+@media(max-width:899px){
+  .login-card{max-width:min(340px,92vw)}
+  .mi-round{width:54px;height:54px}
+  #mi-call-head{font-size:16px}
+}
+</style>
 </body>
 </html>

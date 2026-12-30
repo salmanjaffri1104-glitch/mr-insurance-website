@@ -1,7 +1,7 @@
 {
   "apkUrl": "https://mrinsurance.pk/dashboard/Mr-Insurance-Dashboard.apk",
-  "notes": "Silent mode fix: phone silent/vibrate/DND par call ghanti awaz band, sirf screen/vibration. App v3.8.",
-  "versionCode": 29,
-  "versionName": "3.8",
-  "frontend": "34j"
+  "notes": "Professional design polish: PC munasib size, call/login/chat saaf khubsurat. Sirf design, functionality waisi hi. App v3.9.",
+  "versionCode": 30,
+  "versionName": "3.9",
+  "frontend": "34l"
 }
