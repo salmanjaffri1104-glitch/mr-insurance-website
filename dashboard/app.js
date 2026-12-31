@@ -23,7 +23,7 @@
   var TOKEN_KEY = 'mi-dashboard-token';
 
   var state = { me: null, srs: [], clients: [], history: [], messages: [], conversations: [],
-    threadMessages: [], threadMeta: null, threadHasMore: false, threadCache: {}, inboxSearch: '', inboxSearchOpen: false, inboxFilter: 'all', dashboard: null, tab: 'aaj' };
+    threadMessages: [], threadMeta: null, threadHasMore: false, threadCache: {}, inboxSearch: '', inboxSearchOpen: false, inboxFilter: 'all', srAssignedSrId: null, srAssignments: null, dashboard: null, tab: 'aaj' };
   // state.me = { role: 'admin'|'sr', srId, srName, srPhone } — set at login.
 
   // ---------- pure helpers (also unit-tested in Node) ----------------------
@@ -1947,6 +1947,89 @@
         ' \u2022 24h Window Band Hai - Client khud message kare to window khulegi</div>';
   }
 
+
+  // SR Assigned (Ali, 31 Dec 2026): 24h Se Zyada Wale filter ki jagah.
+  // Sirf yehi izafa hai — maujooda /api/lead-assignments aur assign/
+  // release wale purane button hi istemal hotay hain, worker nahi badla.
+  var srAssignmentsLoading = false;
+  async function loadSrAssignments() {
+    if (srAssignmentsLoading || isSr()) return;
+    srAssignmentsLoading = true;
+    try {
+      var d = await api('/api/lead-assignments');
+      state.srAssignments = (d.assignments || []).filter(function (a) {
+        return a.status === 'active';
+      });
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast(e.message);
+      if (!state.srAssignments) state.srAssignments = [];
+    } finally {
+      srAssignmentsLoading = false;
+      if (state.inboxFilter === 'srassigned' && !state.openThread) renderInbox();
+    }
+  }
+  function srAssignedHtml() {
+    var assignments = state.srAssignments;
+    if (!assignments) {
+      return '<p class="empty">Assign bande load ho rahe hain…</p>';
+    }
+    var srs = state.srs.filter(function (x) { return x.id !== 1; });
+    var selId = state.srAssignedSrId;
+    if (!selId) {
+      if (!srs.length) return '<p class="empty">SR list load ho rahi hai…</p>';
+      return '<div class="wa-list">' + srs.map(function (sr) {
+        var count = assignments.filter(function (a) {
+          return Number(a.assignedSrId) === Number(sr.id);
+        }).length;
+        return '<div class="wa-contact" data-sr-assigned-sr="' + sr.id + '">' +
+          waAvatar(sr.name, sr.id) +
+          '<div class="wa-contact-main"><div class="wa-contact-top"><b>' +
+          esc(sr.name) + '</b></div>' +
+          '<div class="wa-contact-sub">' + count + ' bande assign</div>' +
+          '</div>' +
+          (count ? '<span class="wa-unread-badge">' + count + '</span>' : '') +
+          '</div>';
+      }).join('') + '</div>';
+    }
+    var srSel = null;
+    srs.forEach(function (x) { if (Number(x.id) === Number(selId)) srSel = x; });
+    var bande = assignments.filter(function (a) {
+      return Number(a.assignedSrId) === Number(selId);
+    });
+    var canChange = !!(state.me && state.me.role === 'admin');
+    var optsFor = function (cur) {
+      return srs.map(function (x) {
+        return '<option value="' + x.id + '"' +
+          (Number(cur) === Number(x.id) ? ' selected' : '') + '>' +
+          esc(x.name) + '</option>';
+      }).join('');
+    };
+    return '<div style="margin-bottom:10px"><button type="button" class="btn btn-small" ' +
+      'data-sr-assigned-back="1">← Sab SR</button> <b>' +
+      esc(srSel ? srSel.name : '') + '</b> — ' + bande.length + ' bande assign</div>' +
+      (bande.length ? '<div class="wa-list">' + bande.map(function (a) {
+        var conv = null;
+        state.conversations.forEach(function (c) {
+          if (String(c.waId) === String(a.waId)) conv = c;
+        });
+        var name = (conv && (conv.clientName || conv.name)) || a.lastName || a.waId;
+        return '<div class="wa-contact">' + waAvatar(name, a.waId) +
+          '<div class="wa-contact-main"><div class="wa-contact-top">' +
+          '<b data-thread="' + esc(a.waId) + '" style="cursor:pointer">' + esc(name) + '</b></div>' +
+          '<div class="wa-contact-sub">' + esc(a.waId) + '</div>' +
+          (canChange
+            ? '<span class="sr-phone-row wa-assign-row"><select data-lead-assign-sr="' +
+              esc(a.waId) + '">' + optsFor(a.assignedSrId) + '</select>' +
+              '<button class="btn btn-small" data-lead-assign="' + esc(a.waId) +
+              '">SR badlein</button>' +
+              '<button class="btn btn-small" data-lead-release="' + esc(a.waId) +
+              '">Assign hata dein</button></span>'
+            : '') +
+          '</div></div>';
+      }).join('') + '</div>'
+      : '<p class="empty">Is SR ko koi banda assign nahi hai.</p>');
+  }
+
   function inboxListHtml() {
       // Tamam chats, koi limit nahi — purani chat bhi list mein rehti
       // hai. Oopar search hai taake purani chat foran mil jaye.
@@ -1960,9 +2043,6 @@
         .filter(function (last) {
           if (filter === 'unread' && !Number(last.unreadCount || 0)) return false;
           if (filter === 'read' && Number(last.unreadCount || 0)) return false;
-          if (filter === 'window24' &&
-              waWindowInfo(last.lastIncomingAt,
-                last.direction === 'in' ? last.createdAt : '').open) return false;
           if (!q) return true;
           var hay = ((last.clientName || '') + ' ' + (last.name || '') + ' ' + last.waId +
             ' ' + waPreview(last)).toLowerCase();
@@ -1979,7 +2059,7 @@
         tabBtn('unread', 'Unread' + (totalUnread ? ' <span class="wa-unread-badge">' +
           (totalUnread > 99 ? '99+' : totalUnread) + '</span>' : '')) +
         tabBtn('read', 'Read') +
-        tabBtn('window24', '24h Se Zyada Wale') + '</div>' +
+        (isSr() ? '' : tabBtn('srassigned', 'SR Assigned')) + '</div>' +
         '<button type="button" class="wa-search-btn' + (searchOpen ? ' active' : '') +
         '" id="inbox-search-toggle" aria-label="Chat dhoondein" title="Chat dhoondein">' +
         WA_ICON.search + '</button></div>' +
@@ -1989,10 +2069,10 @@
             '<button type="button" class="wa-search-close" id="inbox-search-close" ' +
             'aria-label="Search band karein">' + WA_ICON.x + '</button></div>'
           : '') +
+        (filter === 'srassigned' ? srAssignedHtml() :
         (order.length ? '' : '<p class="empty">' +
           (filter === 'unread' ? 'Koi unread chat nahi hai — sab parha hua hai.' :
            filter === 'read' ? 'Koi read chat nahi mili.' :
-           filter === 'window24' ? 'Koi chat 24 ghante se zyada purani nahi hai.' :
            'Is naam/number ki koi chat nahi mili.') + '</p>') +
         '<div class="wa-list">' + order.map(function (t) {
         var waId = t.waId, last = t.last;
@@ -2019,7 +2099,7 @@
           (sub ? '<div class="wa-contact-sub">' + esc(sub) + '</div>' : '') +
           waWindowLine(win) +
           '</div></div>';
-      }).join('') + '</div>';
+      }).join('') + '</div>');
 
   }
 
@@ -3809,7 +3889,26 @@
         return;
       }
       var filterTab = ev.target.closest('[data-inbox-filter]');
-      if (filterTab) { state.inboxFilter = filterTab.dataset.inboxFilter; renderInbox(); return; }
+      if (filterTab) {
+        state.inboxFilter = filterTab.dataset.inboxFilter;
+        if (state.inboxFilter === 'srassigned') {
+          state.srAssignedSrId = null;
+          renderInbox();
+          loadSrAssignments();
+        } else renderInbox();
+        return;
+      }
+      var srAssignedRow = ev.target.closest('[data-sr-assigned-sr]');
+      if (srAssignedRow) {
+        state.srAssignedSrId = parseInt(srAssignedRow.dataset.srAssignedSr, 10) || null;
+        renderInbox();
+        return;
+      }
+      if (ev.target.closest('[data-sr-assigned-back]')) {
+        state.srAssignedSrId = null;
+        renderInbox();
+        return;
+      }
       if (ev.target.closest('#inbox-block-toggle')) {
         var metaB = state.threadMeta || {};
         var willBlock = !metaB.blocked;
@@ -3892,6 +3991,7 @@
           await api('/api/lead-assignments/' + encodeURIComponent(waId) + '/release', { method: 'POST' });
           toast('Assign hata diya — lead wapas admin ke paas hai.');
           await loadInbox();
+          if (state.inboxFilter === 'srassigned') loadSrAssignments();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
@@ -3908,6 +4008,7 @@
           if (asgRes.alert) asgMsg += asgRes.alert.sent ? ' SR ko WhatsApp alert bhej diya.' : ' (Alert nahi gaya: ' + (asgRes.alert.reason || 'number nahi hai') + '.)';
           toast(asgMsg);
           await loadInbox();
+          if (state.inboxFilter === 'srassigned') loadSrAssignments();
         } catch (e) { if (e.message !== 'unauthorized') toast(e.message); }
         return;
       }
