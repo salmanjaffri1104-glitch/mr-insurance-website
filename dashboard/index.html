@@ -1008,7 +1008,7 @@ html{scrollbar-gutter:stable}
 /* Taaza-code check (v31k): purani cache wali file chal rahi ho to
    khud taaza page le aao. app-version.json hamesha network se. */
 (function(){try{
-  var MINE='34u';
+  var MINE='34v';
   if(sessionStorage.getItem('mi-fresh')===MINE)return;
   if(location.search.indexOf('call=')>-1)return;
   fetch('app-version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
@@ -2433,9 +2433,12 @@ html{scrollbar-gutter:stable}
       return navigator.mediaDevices.getUserMedia({ audio: HD_AUDIO, video: false });
     })
     .then(function (stream) {
+      // v34v: client call assigned SR ke paas bhi aati hai —
+      // tile par receive karne wale ka apna naam (worker bhejta hai).
+      var myCallName = inv.targetName || 'Ali Salman';
       call = { room: 'client', type: 'voice', stream: stream, peers: {}, knownPeers: {}, orphanIce: {},
-               lastSignal: 0, me: 'admin', myName: 'Ali Salman', joinedAt: Date.now(), seenFirstPoll: true, timers: [], clientCallId: inv.id };
-      tile('local', 'Ali Salman', true);
+               lastSignal: 0, me: 'admin', myName: myCallName, joinedAt: Date.now(), seenFirstPoll: true, timers: [], clientCallId: inv.id };
+      tile('local', myCallName, true);
       setTileStream('local', stream);
       var pc = new RTCPeerConnection(ICE);
       call.peers.client = { pc: pc, name: inv.fromName, pendingIce: [], remoteSet: false, createdAt: Date.now(), lastOfferAt: 0 };
@@ -3173,7 +3176,7 @@ html{scrollbar-gutter:stable}
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=15"></script>
-<script src="app.js?v=34u"></script>
+<script src="app.js?v=34v"></script>
 
 <!-- v34l PROFESSIONAL DESIGN (Ali 30 Dec): sirf design/size/CSS.
      Functionality code bilkul nahi chheda, app.js same hai. -->
