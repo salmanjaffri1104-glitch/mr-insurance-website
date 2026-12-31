@@ -1968,18 +1968,74 @@
       if (state.inboxFilter === 'srassigned' && !state.openThread) renderInbox();
     }
   }
+  // Bande teeno jagah se milte hain (Ali, 31 Dec 2026 zero wala masla):
+  // pehle sirf lead_assignments ginay ja rahe thay, is liye jo bande
+  // pehle se SR ke paas thay (sheet clients + inbox chats) zero aa
+  // rahe thay. Ab sheet client, inbox chat aur lead assign — teeno
+  // mila kar, aik banda aik hi dafa (number se pehchan). Lead assign
+  // ho to banda usi SR ke paas ginay ga, warna sheet wale SR ke paas.
+  function srBande() {
+    var byKey = {}, order = [];
+    var put = function (key, entry) {
+      if (!byKey[key]) { byKey[key] = entry; order.push(key); }
+      return byKey[key];
+    };
+    (state.clients || []).forEach(function (cl) {
+      if (!cl.srId || Number(cl.srId) === 1) return;
+      var wa = normalizeWaNumber(cl.phone || '');
+      var e = put(wa || ('client:' + cl.id), {
+        waId: wa, name: cl.name || '', phone: cl.phone || wa,
+        ownerSrId: Number(cl.srId), leadAssigned: false,
+        policyNo: cl.policyNo || '', hasConv: false
+      });
+      if (!e.policyNo && cl.policyNo) e.policyNo = cl.policyNo;
+    });
+    (state.conversations || []).forEach(function (c) {
+      var owner = c.assignedSrId || c.srId;
+      if (!owner || Number(owner) === 1) return;
+      var wa = normalizeWaNumber(c.waId || '');
+      var e = put(wa || ('wa:' + c.waId), {
+        waId: c.waId, name: c.clientName || c.name || '', phone: c.waId,
+        ownerSrId: Number(owner), leadAssigned: !!c.assignedSrId,
+        policyNo: '', hasConv: true
+      });
+      e.hasConv = true;
+      if (!e.waId) e.waId = c.waId;
+      if (c.clientName) e.name = c.clientName;
+      else if (!e.name && c.name) e.name = c.name;
+      if (c.assignedSrId) {
+        e.ownerSrId = Number(c.assignedSrId);
+        e.leadAssigned = true;
+      }
+    });
+    (state.srAssignments || []).forEach(function (a) {
+      if (!a.assignedSrId || Number(a.assignedSrId) === 1) return;
+      var wa = normalizeWaNumber(a.waId || '');
+      var e = put(wa || ('wa:' + a.waId), {
+        waId: a.waId, name: a.lastName || '', phone: a.waId,
+        ownerSrId: Number(a.assignedSrId), leadAssigned: true,
+        policyNo: '', hasConv: false
+      });
+      e.ownerSrId = Number(a.assignedSrId);
+      e.leadAssigned = true;
+      if (!e.waId) e.waId = a.waId;
+      if (!e.name && a.lastName) e.name = a.lastName;
+    });
+    return order.map(function (k) { return byKey[k]; });
+  }
   function srAssignedHtml() {
-    var assignments = state.srAssignments;
-    if (!assignments) {
+    if (!state.srAssignments && !(state.clients || []).length &&
+        !(state.conversations || []).length) {
       return '<p class="empty">Assign bande load ho rahe hain…</p>';
     }
+    var bandeAll = srBande();
     var srs = state.srs.filter(function (x) { return x.id !== 1; });
     var selId = state.srAssignedSrId;
     if (!selId) {
       if (!srs.length) return '<p class="empty">SR list load ho rahi hai…</p>';
       return '<div class="wa-list">' + srs.map(function (sr) {
-        var count = assignments.filter(function (a) {
-          return Number(a.assignedSrId) === Number(sr.id);
+        var count = bandeAll.filter(function (a) {
+          return Number(a.ownerSrId) === Number(sr.id);
         }).length;
         return '<div class="wa-contact" data-sr-assigned-sr="' + sr.id + '">' +
           waAvatar(sr.name, sr.id) +
@@ -1993,8 +2049,8 @@
     }
     var srSel = null;
     srs.forEach(function (x) { if (Number(x.id) === Number(selId)) srSel = x; });
-    var bande = assignments.filter(function (a) {
-      return Number(a.assignedSrId) === Number(selId);
+    var bande = bandeAll.filter(function (a) {
+      return Number(a.ownerSrId) === Number(selId);
     });
     var canChange = !!(state.me && state.me.role === 'admin');
     var optsFor = function (cur) {
@@ -2008,18 +2064,19 @@
       'data-sr-assigned-back="1">← Sab SR</button> <b>' +
       esc(srSel ? srSel.name : '') + '</b> — ' + bande.length + ' bande assign</div>' +
       (bande.length ? '<div class="wa-list">' + bande.map(function (a) {
-        var conv = null;
-        state.conversations.forEach(function (c) {
-          if (String(c.waId) === String(a.waId)) conv = c;
-        });
-        var name = (conv && (conv.clientName || conv.name)) || a.lastName || a.waId;
-        return '<div class="wa-contact">' + waAvatar(name, a.waId) +
+        var name = a.name || a.phone || a.waId;
+        var sub = (a.phone || a.waId || '') +
+          (a.leadAssigned ? ' • Lead assign' : ' • Sheet client') +
+          (a.policyNo ? ' • Policy ' + a.policyNo : '');
+        return '<div class="wa-contact">' + waAvatar(name, a.waId || a.phone) +
           '<div class="wa-contact-main"><div class="wa-contact-top">' +
-          '<b data-thread="' + esc(a.waId) + '" style="cursor:pointer">' + esc(name) + '</b></div>' +
-          '<div class="wa-contact-sub">' + esc(a.waId) + '</div>' +
-          (canChange
+          (a.hasConv && a.waId
+            ? '<b data-thread="' + esc(a.waId) + '" style="cursor:pointer">' + esc(name) + '</b>'
+            : '<b>' + esc(name) + '</b>') + '</div>' +
+          '<div class="wa-contact-sub">' + esc(sub) + '</div>' +
+          (canChange && a.leadAssigned && a.waId
             ? '<span class="sr-phone-row wa-assign-row"><select data-lead-assign-sr="' +
-              esc(a.waId) + '">' + optsFor(a.assignedSrId) + '</select>' +
+              esc(a.waId) + '">' + optsFor(a.ownerSrId) + '</select>' +
               '<button class="btn btn-small" data-lead-assign="' + esc(a.waId) +
               '">SR badlein</button>' +
               '<button class="btn btn-small" data-lead-release="' + esc(a.waId) +
